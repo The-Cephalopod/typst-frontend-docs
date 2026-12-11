@@ -54,6 +54,8 @@ function mockGitHub() {
     [`${project}/git/blobs/source-blob`, blob(source)],
     [`${project}/git/blobs/edited-blob`, blob(edited)],
   ]);
+  replies.set(`${project}/git/trees/${head}`, replies.get(`${project}/git/trees/loaded-tree`));
+  replies.set(`${project}/git/trees/pushed-2`, replies.get(`${project}/git/trees/pushed-tree`));
   const answer = async route => {
     const request = route.request();
     const method = request.method();

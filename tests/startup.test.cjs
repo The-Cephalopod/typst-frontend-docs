@@ -34,7 +34,7 @@ function harness() {
   globalThis.appTest = {
     state, els, github, route, parseHash, parseRepoInput, repoHash, onBranchChange, getRecents, addRecentProject,
     loadScript, ensureMonaco, ensureTypstRuntime,
-    openFile, openRepository, resetProjectState, hydrateCompilerFS, pooled,
+    openFile, openRepository, loadTreeAtRef, resetProjectState, hydrateCompilerFS, pooled,
     compilePreviewOnce, compilePreview, showCompileError, handleFatalRepoError, onEditorChanged,
     hooks(h) {
       if (h.initMonaco) initMonaco = h.initMonaco;
@@ -456,6 +456,65 @@ async function providerRoutesPreserveLegacyLinksAndSeparateRecents() {
   assert.deepEqual(Array.from(app.getRecents(), recent => recent.provider), ['github', 'codeberg']);
 }
 
+async function knownBranchRefOverlapsMetadataAndStaleResultsStayIsolated() {
+  const { app } = harness();
+  const metadata = deferred();
+  const ref = deferred();
+  const requests = [];
+  app.hooks({ ensureMonaco: async () => {}, ensureTypstRuntime: async () => {} });
+  app.github.getRepo = () => { requests.push('metadata'); return metadata.promise; };
+  app.github.getRef = (_owner, _repo, branch) => {
+    requests.push(branch);
+    return ref.promise;
+  };
+  app.github.getCommit = () => assert.fail('A stale repository must not load its commit.');
+  const opening = app.openRepository('fixture', 'project', 'release/notes');
+  assert.deepEqual(requests, ['metadata', 'release/notes'], 'A known branch must not wait for metadata.');
+  app.state.repositoryLoadSerial++;
+  ref.reject(new Error('Old branch no longer exists'));
+  metadata.resolve({ owner: { login: 'fixture' }, name: 'project', default_branch: 'main' });
+  await opening;
+  await new Promise(setImmediate);
+  assert.equal(app.state.repo, null, 'Neither delayed result may publish into the replacement project.');
+}
+
+async function immutableGitHubTreeReadOverlapsCommitMetadata() {
+  const { app } = harness();
+  const commit = deferred();
+  const tree = deferred();
+  const calls = [];
+  app.state.repo = { owner: { login: 'fixture' }, name: 'project' };
+  app.github.getCommit = (_owner, _repo, sha) => { calls.push(['commit', sha]); return commit.promise; };
+  app.github.getTree = (_owner, _repo, sha) => { calls.push(['tree', sha]); return tree.promise; };
+  const reading = app.loadTreeAtRef('immutable-commit');
+  assert.deepEqual(calls, [['commit', 'immutable-commit'], ['tree', 'immutable-commit']]);
+  tree.resolve({ sha: 'immutable-commit', tree: [{ path: 'main.typ', type: 'blob', sha: 'blob' }] });
+  await ticks();
+  assert.equal(app.state.headSha, null, 'The tree cannot publish before matching commit metadata arrives.');
+  commit.resolve({ tree: { sha: 'actual-base-tree' } });
+  assert.equal(await reading, true);
+  assert.equal(app.state.headSha, 'immutable-commit');
+  assert.equal(app.state.baseTreeSha, 'actual-base-tree', 'Commit metadata supplies the base tree for later writes.');
+  assert(app.state.fileIndex.has('main.typ'));
+}
+
+async function staleParallelTreeFailureCannotPublishOrBecomeUnhandled() {
+  const { app } = harness();
+  const commit = deferred();
+  const tree = deferred();
+  app.state.repo = { owner: { login: 'fixture' }, name: 'project' };
+  app.github.getCommit = () => commit.promise;
+  app.github.getTree = () => tree.promise;
+  const reading = app.loadTreeAtRef('old-commit');
+  app.state.repositoryLoadSerial++;
+  tree.reject(new Error('Old read failed'));
+  commit.resolve({ tree: { sha: 'old-tree' } });
+  assert.equal(await reading, false);
+  await new Promise(setImmediate);
+  assert.equal(app.state.headSha, null);
+  assert.equal(app.state.fileIndex.size, 0);
+}
+
 async function codebergLoadsOnlyOnDemandAndCannotOpenAStaleRoute() {
   const { app, window } = harness();
   const script = deferred();
@@ -528,6 +587,8 @@ async function codebergUsesItsOwnMetadataBranchAndBlobRequests() {
     staleHydrationCannotStartCompilation, staleCancellationsDoNotBecomeErrors,
     staleCompileCleanupDoesNotEraseNewCompile,
     loadedDefaultBranchDoesNotReload, repositoryAndEditorRequestsRunInParallel,
+    knownBranchRefOverlapsMetadataAndStaleResultsStayIsolated,
+    immutableGitHubTreeReadOverlapsCommitMetadata, staleParallelTreeFailureCannotPublishOrBecomeUnhandled,
     providerRoutesPreserveLegacyLinksAndSeparateRecents,
     codebergLoadsOnlyOnDemandAndCannotOpenAStaleRoute, codebergUsesItsOwnMetadataBranchAndBlobRequests];
   for (const test of tests) {

@@ -42,6 +42,7 @@ const responses = new Map([
   [project + '/git/trees/tree', { tree }],
   ...tree.map(({ path, sha }) => [project + '/git/blobs/' + sha, { content: Buffer.from(source.get(path)).toString('base64') }]),
 ]);
+responses.set(project + '/git/trees/head', responses.get(project + '/git/trees/tree'));
 
 async function main() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

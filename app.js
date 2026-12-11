@@ -21,6 +21,8 @@
   const decoder = new TextDecoder('utf-8', { fatal: false });
   const diffDecoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   const MAX_DIFF_BYTES = 2 * 1024 * 1024;
+  let repositoryPathCollator;
+  let monacoAssetsPreloaded = false;
 
   const TEXT_EXTENSIONS = new Set([
     'typ','txt','md','markdown','json','csv','yaml','yml','toml','xml','html','css','js','mjs','cjs','ts','tsx','jsx',
@@ -68,6 +70,10 @@
     treeCache: null,
     fileTreeRows: new Map(),
     fileTreeRenderTimer: null,
+    fileTreeWindow: null,
+    fileTreeFilter: null,
+    fileTreeScrollFrame: 0,
+    fileTreeResizeObserver: null,
     editorSyncTimer: null,
     editorSyncPending: false,
     editorSyncPath: null,
@@ -487,7 +493,8 @@
     els['branch-current']?.addEventListener('change', updateBranchWorkflowUI);
     els['download-pdf-btn'].addEventListener('click', exportPdf);
     els['commit-btn'].addEventListener('click', openCommitModal);
-    els['file-search-input'].addEventListener('input', scheduleFileTreeRender);
+    els['file-search-input'].addEventListener('input', () => scheduleFileTreeRender());
+    els['file-tree'].addEventListener('scroll', scheduleFileTreeWindow, { passive: true });
     els['new-file-btn'].addEventListener('click', createNewFile);
     els['upload-file-btn'].addEventListener('click', () => els['upload-file-input'].click());
     els['upload-folder-btn'].addEventListener('click', () => els['upload-folder-input'].click());
@@ -630,6 +637,18 @@
   }
 
   async function initMonaco() {
+    if (!monacoAssetsPreloaded) {
+      // Match the AMD loader's classic script and stylesheet request modes.
+      // These hints download assets; the existing loader still executes them.
+      for (const [as, file] of [['script', 'editor/editor.main.js'], ['script', 'nls.messages-loader.js'], ['style', 'editor/editor.main.css']]) {
+        const link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = as;
+        link.href = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.56.0/min/vs/' + file;
+        document.head.appendChild(link);
+      }
+      monacoAssetsPreloaded = true;
+    }
     if (!window.require) await loadScript('https://cdn.jsdelivr.net/npm/monaco-editor@0.56.0/min/vs/loader.js');
     if (!window.require) throw new Error('Monaco loader did not load.');
     window.require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.56.0/min/vs' } });
@@ -1260,7 +1279,12 @@
     if (serial !== state.repositoryLoadSerial) return;
     const draftAccount = working && typeof indexedDB !== 'undefined' ? identifyDraftAccount() : null;
     draftAccount?.catch(() => {});
-    const meta = await client.getRepo(owner, repo);
+    const metadata = client.getRepo(owner, repo);
+    // Recent projects and branch links already identify the ref. Fetch it
+    // alongside metadata instead of adding another network round trip.
+    const requestedRef = requestedBranch ? client.getRef(owner, repo, requestedBranch) : null;
+    requestedRef?.catch(() => {});
+    const meta = await metadata;
     if (serial !== state.repositoryLoadSerial) return;
     state.repo = meta;
     state.branch = requestedBranch || meta.default_branch;
@@ -1272,7 +1296,7 @@
       state.branches = branches;
       renderBranches();
     }).catch(() => {});
-    const ref = await client.getRef(owner, repo, state.branch);
+    const ref = await (requestedRef || client.getRef(owner, repo, state.branch));
     if (serial !== state.repositoryLoadSerial) return;
     if (!await loadTreeAtRef(ref.object.sha, serial, client)) return;
     await restoreWorkingDraft(serial, draftAccount);
@@ -1299,9 +1323,14 @@
 
   async function loadTreeAtRef(commitSha, serial = state.repositoryLoadSerial, client = repositoryClient()) {
     const { owner, name: repo } = state.repo;
-    const commit = await client.getCommit(owner.login, repo, commitSha);
+    const commitRead = client.getCommit(owner.login, repo, commitSha);
+    // GitHub can read a tree at an immutable commit ID. Its response echoes
+    // that ID, so still use commit metadata for the base tree used by writes.
+    const treeRead = client === github ? client.getTree(owner.login, repo, commitSha) : null;
+    treeRead?.catch(() => {});
+    const commit = await commitRead;
     if (serial !== state.repositoryLoadSerial) return false;
-    const tree = await client.getTree(owner.login, repo, commit.tree.sha);
+    const tree = await (treeRead || client.getTree(owner.login, repo, commit.tree.sha));
     if (serial !== state.repositoryLoadSerial) return false;
     if (tree.truncated) toast(`This repository is very large. ${repositoryProviderLabel()} returned a truncated file tree.`, 'error', 6000);
     state.headSha = commitSha;
@@ -1329,6 +1358,8 @@
     state.compileTimer = null;
     state.compileDueAt = 0;
     clearTimeout(state.fileTreeRenderTimer);
+    disposeFileTreeWindow();
+    state.fileTreeFilter = null;
     clearTimeout(state.editorSyncTimer);
     if (state.grammarEnabled) stopGrammarCheck();
     resetOpenTabs();
@@ -2009,9 +2040,10 @@
 
   function effectivePaths() {
     if (state.pathsCache) return state.pathsCache;
+    repositoryPathCollator ??= new Intl.Collator(undefined, { sensitivity: 'base' });
     state.pathsCache = [...state.fileIndex.keys()]
       .filter(p => !state.deletedPaths.has(p))
-      .sort((a,b) => a.localeCompare(b, undefined, { sensitivity:'base' }));
+      .sort(repositoryPathCollator.compare);
     return state.pathsCache;
   }
 
@@ -2126,38 +2158,120 @@
     }
   }
 
-  // Replace renderTreeNodes with a correct recursive implementation including local files.
-  function renderTreeNodesFixed(nodeMap, container, depth, parentPath) {
-    const folders = [...nodeMap.values()].sort((a,b) => a.name.localeCompare(b.name));
-    for (const folder of folders) {
-      const full = parentPath ? `${parentPath}/${folder.name}` : folder.name;
-      const row = document.createElement('div');
-      row.className = 'tree-row folder-row';
-      row.style.paddingLeft = `${6 + depth * 14}px`;
-      const expanded = state.expandedFolders.has(full);
-      row.innerHTML = `<span class="chevron">${expanded ? '▼' : '▶'}</span><span class="folder-icon">▰</span><span class="file-label">${escapeHtml(folder.name)}</span>`;
-      row.addEventListener('click', () => { expanded ? state.expandedFolders.delete(full) : state.expandedFolders.add(full); renderFileTree2(); });
-      container.appendChild(row);
-      if (expanded) {
-        renderTreeNodesFixed(folder.children, container, depth + 1, full);
-        for (const file of folder.files.sort((a,b)=>a.name.localeCompare(b.name))) container.appendChild(makeFileRow(file.path, depth + 1));
+  const FILE_TREE_ROW_HEIGHT = 27;
+  const FILE_TREE_OVERSCAN = 20;
+  const FILE_TREE_VIRTUAL_THRESHOLD = 500;
+
+  function visibleFileTreeEntries(root) {
+    const entries = [];
+    const visit = (node, depth, parentPath) => {
+      const folders = [...node.children.values()].sort((a, b) => a.name.localeCompare(b.name));
+      const count = folders.length + node.files.length;
+      for (let index = 0; index < folders.length; index++) {
+        const folder = folders[index];
+        const path = parentPath ? `${parentPath}/${folder.name}` : folder.name;
+        entries.push({ folder: true, path, name: folder.name, depth, position: index + 1, count });
+        if (state.expandedFolders.has(path)) visit(folder, depth + 1, path);
       }
-    }
+      node.files.sort((a, b) => a.name.localeCompare(b.name)).forEach((file, index) => {
+        entries.push({ path: file.path, depth, position: folders.length + index + 1, count });
+      });
+    };
+    visit(root, 0, '');
+    return entries;
   }
+
+  function makeFileTreeEntry(entry, index, count) {
+    let row;
+    if (!entry.folder) row = makeFileRow(entry.path, entry.depth, entry.flat);
+    else {
+      row = document.createElement('div');
+      row.className = 'tree-row folder-row';
+      row.style.paddingLeft = `${6 + entry.depth * 14}px`;
+      const expanded = state.expandedFolders.has(entry.path);
+      row.innerHTML = `<span class="chevron">${expanded ? '▼' : '▶'}</span><span class="folder-icon">▰</span><span class="file-label">${escapeHtml(entry.name)}</span>`;
+      row.setAttribute('role', 'treeitem');
+      row.setAttribute('aria-expanded', String(expanded));
+      row.addEventListener('click', () => {
+        if (state.expandedFolders.has(entry.path)) state.expandedFolders.delete(entry.path);
+        else state.expandedFolders.add(entry.path);
+        renderFileTree();
+      });
+    }
+    row.setAttribute('aria-level', String(entry.flat ? 1 : entry.depth + 1));
+    row.setAttribute('aria-posinset', String(entry.position || index + 1));
+    row.setAttribute('aria-setsize', String(entry.count || count));
+    return row;
+  }
+
+  function disposeFileTreeWindow() {
+    if (state.fileTreeScrollFrame) cancelAnimationFrame(state.fileTreeScrollFrame);
+    state.fileTreeScrollFrame = 0;
+    state.fileTreeResizeObserver?.disconnect();
+    state.fileTreeResizeObserver = null;
+    state.fileTreeWindow = null;
+  }
+
+  function scheduleFileTreeWindow() {
+    if (!state.fileTreeWindow || state.fileTreeScrollFrame) return;
+    state.fileTreeScrollFrame = requestAnimationFrame(() => {
+      state.fileTreeScrollFrame = 0;
+      renderFileTreeWindow();
+    });
+  }
+
+  function renderFileTreeWindow() {
+    const view = state.fileTreeWindow;
+    if (!view) return;
+    const container = els['file-tree'];
+    const height = container.clientHeight || FILE_TREE_ROW_HEIGHT;
+    const scrollTop = Math.min(container.scrollTop, Math.max(0, view.entries.length * FILE_TREE_ROW_HEIGHT + 20 - height));
+    const start = Math.max(0, Math.floor(Math.max(0, scrollTop - 4) / FILE_TREE_ROW_HEIGHT) - FILE_TREE_OVERSCAN);
+    const end = Math.min(view.entries.length, Math.ceil((scrollTop + height) / FILE_TREE_ROW_HEIGHT) + FILE_TREE_OVERSCAN);
+    if (start === view.start && end === view.end) return;
+    const fragment = document.createDocumentFragment();
+    const spacer = rows => {
+      const node = document.createElement('div');
+      node.setAttribute('aria-hidden', 'true');
+      node.style.height = `${rows * FILE_TREE_ROW_HEIGHT}px`;
+      return node;
+    };
+    fragment.appendChild(spacer(start));
+    state.fileTreeRows = new Map();
+    for (let index = start; index < end; index++) fragment.appendChild(makeFileTreeEntry(view.entries[index], index, view.entries.length));
+    fragment.appendChild(spacer(view.entries.length - end));
+    container.replaceChildren(fragment);
+    container.scrollTop = scrollTop;
+    view.start = start;
+    view.end = end;
+  }
+
   function renderFileTree2() {
     const paths = effectivePaths();
-    els['file-count-label'].textContent = `${paths.length} files`;
-    const root = cachedFileTree();
+    const label = `${paths.length} files`;
+    if (els['file-count-label'].textContent !== label) els['file-count-label'].textContent = label;
     const filter = els['file-search-input'].value.trim().toLowerCase();
+    const entries = filter
+      ? paths.filter(path => path.toLowerCase().includes(filter)).map(path => ({ path, depth: 0, flat: true }))
+      : visibleFileTreeEntries(cachedFileTree());
     const container = els['file-tree'];
-    container.innerHTML = '';
-    state.fileTreeRows = new Map();
-    if (filter) {
-      for (const path of paths.filter(p => p.toLowerCase().includes(filter))) container.appendChild(makeFileRow(path, 0, true));
+    if (state.fileTreeFilter !== filter) container.scrollTop = 0;
+    state.fileTreeFilter = filter;
+    disposeFileTreeWindow();
+    if (entries.length > FILE_TREE_VIRTUAL_THRESHOLD) {
+      container.dataset.virtualized = 'true';
+      state.fileTreeWindow = { entries, start: -1, end: -1 };
+      renderFileTreeWindow();
+      if (window.ResizeObserver) {
+        state.fileTreeResizeObserver = new ResizeObserver(scheduleFileTreeWindow);
+        state.fileTreeResizeObserver.observe(container);
+      }
       return;
     }
-    renderTreeNodesFixed(root.children, container, 0, '');
-    for (const file of root.files.sort((a,b)=>a.name.localeCompare(b.name))) container.appendChild(makeFileRow(file.path, 0));
+    delete container.dataset.virtualized;
+    container.innerHTML = '';
+    state.fileTreeRows = new Map();
+    entries.forEach((entry, index) => container.appendChild(makeFileTreeEntry(entry, index, entries.length)));
   }
   renderFileTree = renderFileTree2;
 
@@ -2843,7 +2957,7 @@
         const text = texts.get(path);
 
         // Literal module references.
-        const moduleRegex = /#?\s*(?:include|import)\s*(?:\(\s*)?["']([^"']+)["']/g;
+        const moduleRegex = /(?:include|import)\s*(?:\(\s*)?["']([^"']+)["']/g;
         let match;
         while ((match = moduleRegex.exec(text))) {
           const ref = resolveTypstReference(path, match[1]);
@@ -2851,10 +2965,12 @@
         }
 
         // Common repo-backed data and asset functions.
-        const fileRegex = /#?\s*(?:image|bibliography|csv|json|yaml|xml|read)\s*\(\s*["']([^"']+)["']/g;
-        while ((match = fileRegex.exec(text))) {
-          const ref = resolveTypstReference(path, match[1]);
-          if (ref) addPath(ref);
+        if (text.includes('(')) {
+          const fileRegex = /(?:image|bibliography|csv|json|yaml|xml|read)\s*\(\s*["']([^"']+)["']/g;
+          while ((match = fileRegex.exec(text))) {
+            const ref = resolveTypstReference(path, match[1]);
+            if (ref) addPath(ref);
+          }
         }
       }
     }
@@ -4068,10 +4184,12 @@
       let match;
       while ((match = moduleRegex.exec(text))) visit(resolveTypstReference(path, match[1]));
 
-      const assetRegex = /#?\s*(?:bibliography|csv|json|yaml|xml|read)\s*\(\s*["']([^"']+)["']/g;
-      while ((match = assetRegex.exec(text))) {
-        const ref = resolveTypstReference(path, match[1]);
-        if (ref && state.fileIndex.has(ref) && isTextPath(ref)) referencedTextAssets.add(ref);
+      if (text.includes('(')) {
+        const assetRegex = /(?:bibliography|csv|json|yaml|xml|read)\s*\(\s*["']([^"']+)["']/g;
+        while ((match = assetRegex.exec(text))) {
+          const ref = resolveTypstReference(path, match[1]);
+          if (ref && state.fileIndex.has(ref) && isTextPath(ref)) referencedTextAssets.add(ref);
+        }
       }
     };
 
@@ -4206,47 +4324,48 @@
     return [...new Set(probes.filter(p => p.length >= 2))];
   }
 
-  function allProbeMatches(source, probe) {
-    if (!source || !probe) return [];
-    const exact = [];
-    let from = 0;
-    while (from <= source.length) {
-      const offset = source.indexOf(probe, from);
-      if (offset < 0) break;
-      exact.push({ offset, length: probe.length });
-      from = offset + Math.max(1, probe.length);
+  function nextProbeMatch(source, probe, minimumOffset) {
+    const firstOffset = source.indexOf(probe);
+    if (firstOffset >= 0) {
+      const first = { offset: firstOffset, length: probe.length };
+      let offset = firstOffset;
+      // Preserve the existing non-overlapping match order, but stop once the
+      // next useful occurrence is found instead of allocating every match.
+      while (offset >= 0 && offset < minimumOffset) offset = source.indexOf(probe, offset + probe.length);
+      return { first, next: offset < 0 ? null : { offset, length: probe.length } };
     }
-    if (exact.length || !/\s/.test(probe)) return exact;
+    if (!/\s/.test(probe)) return null;
 
-    const results = [];
     const pattern = probe.split(/\s+/).map(escapeRegex).join('\\s+');
     const regex = new RegExp(pattern, 'g');
+    let first = null;
     let match;
     while ((match = regex.exec(source))) {
-      results.push({ offset: match.index, length: match[0].length });
-      if (!match[0].length) regex.lastIndex++;
+      const candidate = { offset: match.index, length: match[0].length };
+      first ??= candidate;
+      if (candidate.offset >= minimumOffset) return { first, next: candidate };
     }
-    return results;
+    return first ? { first, next: null } : null;
   }
 
-  function sourceCandidatesForRenderedText(text) {
-    const probes = textSearchProbes(text);
-    if (!probes.length) return [];
+  function sourceCandidateForRenderedText(probes, lastOffsetByPath) {
     const paths = getSourceSearchOrder();
     for (let probeIndex = 0; probeIndex < probes.length; probeIndex++) {
       const probe = probes[probeIndex];
-      const candidates = [];
+      let first = null;
       for (let pathIndex = 0; pathIndex < paths.length; pathIndex++) {
         const path = paths[pathIndex];
         const source = sourceText(path);
         if (!source) continue;
-        for (const match of allProbeMatches(source, probe)) {
-          candidates.push({ path, ...match, pathIndex, probe, probeIndex, rank:pathIndex * 1_000_000_000 + match.offset });
-        }
+        const matches = nextProbeMatch(source, probe, lastOffsetByPath.get(path) ?? -1);
+        if (!matches) continue;
+        const candidate = match => ({ path, ...match, pathIndex, probe, probeIndex, rank:pathIndex * 1_000_000_000 + match.offset });
+        first ??= candidate(matches.first);
+        if (matches.next) return candidate(matches.next);
       }
-      if (candidates.length) return candidates;
+      if (first) return first;
     }
-    return [];
+    return null;
   }
 
   function cancelPreviewSourceAnchorIndexing() {
@@ -4268,7 +4387,7 @@
     const generation = state.previewIndexGeneration;
     let elements;
     const lastOffsetByPath = new Map();
-    const candidateCache = new Map();
+    const probeCache = new Map();
     let index = 0;
 
     const schedule = callback => {
@@ -4296,16 +4415,10 @@
           if (source) mapping = { ...source, element, kind:'image', assetPath };
         } else {
           const text = renderedAnchorText(element);
-          let candidates = candidateCache.get(text);
-          if (!candidates) {
-            candidates = sourceCandidatesForRenderedText(text);
-            candidateCache.set(text, candidates);
-          }
-          if (candidates.length) {
-            let chosen = candidates.find(c => c.offset >= (lastOffsetByPath.get(c.path) ?? -1));
-            if (!chosen) chosen = candidates[0];
-            mapping = { ...chosen, element, kind:'text', text };
-          }
+          let probes = probeCache.get(text);
+          if (!probes) probeCache.set(text, probes = textSearchProbes(text));
+          const chosen = sourceCandidateForRenderedText(probes, lastOffsetByPath);
+          if (chosen) mapping = { ...chosen, element, kind:'text', text };
         }
 
         if (mapping) {

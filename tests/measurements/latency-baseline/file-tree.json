@@ -1,0 +1,78 @@
+{
+  "fixtureFiles": 20000,
+  "inputIntervalMs": 8,
+  "browser": "158.0.4370.61",
+  "samples": [
+    {
+      "renderCount": 3,
+      "renderCpuMs": 149.50000000745058,
+      "burstToPaintMs": 519.6999999955297,
+      "finalInputToPaintMs": 48.79999999701977,
+      "maxFrameGapMs": 324.90000000000003,
+      "rows": [
+        "docs/document-01999.typ"
+      ],
+      "runs": [
+        {
+          "query": "d",
+          "duration": 64.40000000596046,
+          "finished": 289.5
+        },
+        {
+          "query": "document-",
+          "duration": 59.30000000447035,
+          "finished": 349
+        },
+        {
+          "query": "document-01999.typ",
+          "duration": 25.799999997019768,
+          "finished": 730.1999999955297
+        }
+      ]
+    },
+    {
+      "renderCount": 2,
+      "renderCpuMs": 78.5,
+      "burstToPaintMs": 476.70000000298023,
+      "finalInputToPaintMs": 53.100000001490116,
+      "maxFrameGapMs": 391.6,
+      "rows": [
+        "docs/document-01999.typ"
+      ],
+      "runs": [
+        {
+          "query": "d",
+          "duration": 54.399999998509884,
+          "finished": 805.8999999985099
+        },
+        {
+          "query": "document-01999.typ",
+          "duration": 24.100000001490116,
+          "finished": 1209.2999999970198
+        }
+      ]
+    },
+    {
+      "renderCount": 2,
+      "renderCpuMs": 79.40000000596046,
+      "burstToPaintMs": 398,
+      "finalInputToPaintMs": 45.29999999701977,
+      "maxFrameGapMs": 320.6999999999998,
+      "rows": [
+        "docs/document-01999.typ"
+      ],
+      "runs": [
+        {
+          "query": "d",
+          "duration": 52.400000005960464,
+          "finished": 1291.5
+        },
+        {
+          "query": "document-01999.typ",
+          "duration": 27,
+          "finished": 1628.5
+        }
+      ]
+    }
+  ]
+}

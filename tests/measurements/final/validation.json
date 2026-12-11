@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-11",
+  "baselineCommit": "a02dd642ad7273e28494fcb2b73873d0038ed23c",
+  "node": "v24.24.0",
+  "nodeTestReports": {
+    "passed": 71,
+    "failed": 0
+  },
+  "passedBrowserSuites": [
+    {
+      "name": "browser-performance.cjs",
+      "dependencies": "real CDN"
+    },
+    {
+      "name": "browser-interactions.cjs",
+      "dependencies": "real CDN"
+    },
+    {
+      "name": "browser-incremental-svg.cjs",
+      "dependencies": "real CDN",
+      "differentialScenarios": 13
+    },
+    {
+      "name": "browser-fonts.cjs",
+      "dependencies": "frozen real-asset mirror; live CDN transfers timed out"
+    },
+    {
+      "name": "browser-branch-workflow.cjs",
+      "dependencies": "frozen real-asset mirror"
+    },
+    {
+      "name": "browser-project-tools.cjs",
+      "dependencies": "frozen real-asset mirror"
+    },
+    {
+      "name": "browser-working-state.cjs",
+      "dependencies": "frozen real-asset mirror"
+    },
+    {
+      "name": "browser-file-tree.cjs",
+      "fixtureFiles": 20000,
+      "virtualizationChecks": true
+    },
+    {
+      "name": "browser-startup.cjs",
+      "dependencies": "frozen real-asset mirror,100ms per response",
+      "trials": 3,
+      "defaultFonts": 17
+    }
+  ],
+  "sourceSha256": {
+    "app.js": "8b856bf8b92b77801a14af15c30f9e30fdee262e987d2e41555ad8d1b1855cca",
+    "typst-worker.js": "2f36ac71e31b2a5c3f4a9c25baaafdcc9f346f5adec86bbc022313a9418cb096",
+    "styles.css": "76dd8b735ea83e1e8ea0b7f189bd1d855b4fad5dd0f6c5f70bfc4294e7985d15"
+  },
+  "note": "Timing methodology, the native bootstrap tradeoff, live-CDN variability, and all round evidence are documented in tests/PERFORMANCE.md. PNG files are generated local artifacts."
+}

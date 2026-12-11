@@ -1,0 +1,62 @@
+[
+  [
+    {
+      "target": "/vs/editor/editor.main.js",
+      "requests": 1,
+      "responseBodyBytes": 2747,
+      "startMs": 4.731298826634884
+    },
+    {
+      "target": "/vs/nls.messages-loader.js",
+      "requests": 1,
+      "responseBodyBytes": 278,
+      "startMs": 4.899999998509884
+    },
+    {
+      "target": "/vs/editor/editor.main.css",
+      "requests": 1,
+      "responseBodyBytes": 350126,
+      "startMs": 4.942236326634884
+    }
+  ],
+  [
+    {
+      "target": "/vs/editor/editor.main.js",
+      "requests": 1,
+      "responseBodyBytes": 2747,
+      "startMs": 5.458105467259884
+    },
+    {
+      "target": "/vs/nls.messages-loader.js",
+      "requests": 1,
+      "responseBodyBytes": 278,
+      "startMs": 5.307958982884884
+    },
+    {
+      "target": "/vs/editor/editor.main.css",
+      "requests": 1,
+      "responseBodyBytes": 350126,
+      "startMs": 5.344091795384884
+    }
+  ],
+  [
+    {
+      "target": "/vs/editor/editor.main.js",
+      "requests": 1,
+      "responseBodyBytes": 2747,
+      "startMs": 4.3427734375
+    },
+    {
+      "target": "/vs/nls.messages-loader.js",
+      "requests": 1,
+      "responseBodyBytes": 278,
+      "startMs": 5.342041015625
+    },
+    {
+      "target": "/vs/editor/editor.main.css",
+      "requests": 1,
+      "responseBodyBytes": 350126,
+      "startMs": 5.385986328125
+    }
+  ]
+]

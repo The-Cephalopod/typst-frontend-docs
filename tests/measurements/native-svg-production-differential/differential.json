@@ -1,0 +1,235 @@
+{
+  "note": "Test-only full-vs-native reconstruction. Compares text and geometry for every page and visible decoded PNG pixels; permits at most four corner-rounding pixels differing by one channel value.",
+  "results": [
+    {
+      "name": "initial",
+      "pages": 90,
+      "referencePages": 90,
+      "textRuns": 4275,
+      "textEqual": true,
+      "geometryEqual": true,
+      "candidateBytes": 19154648,
+      "pixelsEqualWithinRounding": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "name": "edit-0",
+      "pages": 90,
+      "referencePages": 90,
+      "textRuns": 4275,
+      "textEqual": true,
+      "geometryEqual": true,
+      "candidateBytes": 19154621,
+      "pixelsEqualWithinRounding": true,
+      "changedPixels": 2,
+      "maxChannelDelta": 1
+    },
+    {
+      "name": "edit-1",
+      "pages": 90,
+      "referencePages": 90,
+      "textRuns": 4275,
+      "textEqual": true,
+      "geometryEqual": true,
+      "candidateBytes": 19154662,
+      "pixelsEqualWithinRounding": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "name": "edit-2",
+      "pages": 90,
+      "referencePages": 90,
+      "textRuns": 4275,
+      "textEqual": true,
+      "geometryEqual": true,
+      "candidateBytes": 19154702,
+      "pixelsEqualWithinRounding": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "name": "middle-page",
+      "pages": 90,
+      "referencePages": 90,
+      "textRuns": 4275,
+      "textEqual": true,
+      "geometryEqual": true,
+      "candidateBytes": 19154702,
+      "pixelsEqualWithinRounding": true,
+      "changedPixels": 2,
+      "maxChannelDelta": 1
+    },
+    {
+      "name": "page-removal",
+      "pages": 2,
+      "referencePages": 2,
+      "textRuns": 2,
+      "textEqual": true,
+      "geometryEqual": true,
+      "candidateBytes": 2761,
+      "pixelsEqualWithinRounding": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "name": "page-insertion",
+      "pages": 91,
+      "referencePages": 91,
+      "textRuns": 4276,
+      "textEqual": true,
+      "geometryEqual": true,
+      "candidateBytes": 19155931,
+      "pixelsEqualWithinRounding": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "name": "include-image-recovery",
+      "pages": 1,
+      "referencePages": 1,
+      "textRuns": 2,
+      "textEqual": true,
+      "geometryEqual": true,
+      "candidateBytes": 5720,
+      "pixelsEqualWithinRounding": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "name": "image-update",
+      "pages": 1,
+      "referencePages": 1,
+      "textRuns": 3,
+      "textEqual": true,
+      "geometryEqual": true,
+      "candidateBytes": 6647,
+      "pixelsEqualWithinRounding": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "name": "repository-font",
+      "pages": 1,
+      "referencePages": 1,
+      "textRuns": 3,
+      "textEqual": true,
+      "geometryEqual": true,
+      "candidateBytes": 7075,
+      "pixelsEqualWithinRounding": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "name": "repository-font-edit",
+      "pages": 1,
+      "referencePages": 1,
+      "textRuns": 3,
+      "textEqual": true,
+      "geometryEqual": true,
+      "candidateBytes": 7356,
+      "pixelsEqualWithinRounding": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "name": "after-pdf",
+      "pages": 1,
+      "referencePages": 1,
+      "textRuns": 3,
+      "textEqual": true,
+      "geometryEqual": true,
+      "candidateBytes": 7115,
+      "pixelsEqualWithinRounding": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "name": "shadow-reset",
+      "pages": 1,
+      "referencePages": 1,
+      "textRuns": 2,
+      "textEqual": true,
+      "geometryEqual": true,
+      "candidateBytes": 2930,
+      "pixelsEqualWithinRounding": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    }
+  ],
+  "profiles": [
+    {
+      "nativeMs": 221.8999999910593,
+      "fullMs": 78.40000000596046,
+      "fullBytes": 19186415,
+      "diffBytes": 0
+    },
+    {
+      "nativeMs": 5.4000000059604645,
+      "fullMs": 78.09999999403954,
+      "fullBytes": 19187069,
+      "diffBytes": 74448
+    },
+    {
+      "nativeMs": 0.699999988079071,
+      "fullMs": 79.80000001192093,
+      "fullBytes": 19187110,
+      "diffBytes": 53974
+    },
+    {
+      "nativeMs": 0.7000000029802322,
+      "fullMs": 77.29999999701977,
+      "fullBytes": 19187150,
+      "diffBytes": 54054
+    },
+    {
+      "nativeMs": 0.5,
+      "fullMs": 0.09999999403953552,
+      "fullBytes": 38258,
+      "diffBytes": 13474
+    },
+    {
+      "nativeMs": 115.79999999701977,
+      "fullMs": 77.59999999403954,
+      "fullBytes": 19193411,
+      "diffBytes": 38317376
+    },
+    {
+      "nativeMs": 1.800000011920929,
+      "fullMs": 0.5,
+      "fullBytes": 36684,
+      "diffBytes": 0
+    },
+    {
+      "nativeMs": 0.3999999910593033,
+      "fullMs": 0.20000000298023224,
+      "fullBytes": 39825,
+      "diffBytes": 13138
+    },
+    {
+      "nativeMs": 0.4000000059604645,
+      "fullMs": 0.20000000298023224,
+      "fullBytes": 32712,
+      "diffBytes": 0
+    },
+    {
+      "nativeMs": 0.10000000894069672,
+      "fullMs": 0.29999999701976776,
+      "fullBytes": 32993,
+      "diffBytes": 5998
+    },
+    {
+      "nativeMs": 0.20000000298023224,
+      "fullMs": 0.10000000894069672,
+      "fullBytes": 33654,
+      "diffBytes": 7320
+    },
+    {
+      "nativeMs": 0.10000000894069672,
+      "fullMs": 0.09999999403953552,
+      "fullBytes": 28561,
+      "diffBytes": 0
+    }
+  ]
+}

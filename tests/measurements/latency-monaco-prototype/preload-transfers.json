@@ -1,0 +1,180 @@
+{
+  "latency-assets-controlled": [
+    [
+      {
+        "target": "/vs/editor/editor.main.js",
+        "requests": 1,
+        "responseBodyBytes": 2747,
+        "startMs": 114.13481445610523,
+        "requestStart": 0.569,
+        "responseEnd": 105.902,
+        "type": "script"
+      },
+      {
+        "target": "/vs/nls.messages-loader.js",
+        "requests": 1,
+        "responseBodyBytes": 278,
+        "startMs": 221.62016601860523,
+        "requestStart": 261.978,
+        "responseEnd": 370.314,
+        "type": "script"
+      },
+      {
+        "target": "/vs/editor/editor.main.css",
+        "requests": 1,
+        "responseBodyBytes": 350126,
+        "startMs": 940.2461425811052,
+        "requestStart": 0.205,
+        "responseEnd": 152.919,
+        "type": "stylesheet"
+      }
+    ],
+    [
+      {
+        "target": "/vs/editor/editor.main.js",
+        "requests": 1,
+        "responseBodyBytes": 2747,
+        "startMs": 123.29999999701977,
+        "requestStart": 0.182,
+        "responseEnd": 104.525,
+        "type": "script"
+      },
+      {
+        "target": "/vs/nls.messages-loader.js",
+        "requests": 1,
+        "responseBodyBytes": 278,
+        "startMs": 230.19794921576977,
+        "requestStart": 259.011,
+        "responseEnd": 366.784,
+        "type": "script"
+      },
+      {
+        "target": "/vs/editor/editor.main.css",
+        "requests": 1,
+        "responseBodyBytes": 350126,
+        "startMs": 957.2338378876448,
+        "requestStart": 0.215,
+        "responseEnd": 138.563,
+        "type": "stylesheet"
+      }
+    ],
+    [
+      {
+        "target": "/vs/editor/editor.main.js",
+        "requests": 1,
+        "responseBodyBytes": 2747,
+        "startMs": 112.35395507514477,
+        "requestStart": 0.217,
+        "responseEnd": 104.574,
+        "type": "script"
+      },
+      {
+        "target": "/vs/nls.messages-loader.js",
+        "requests": 1,
+        "responseBodyBytes": 278,
+        "startMs": 219.55292968451977,
+        "requestStart": 262.631,
+        "responseEnd": 369.502,
+        "type": "script"
+      },
+      {
+        "target": "/vs/editor/editor.main.css",
+        "requests": 1,
+        "responseBodyBytes": 350126,
+        "startMs": 960.4950683563948,
+        "requestStart": 0.201,
+        "responseEnd": 141.035,
+        "type": "stylesheet"
+      }
+    ]
+  ],
+  "latency-monaco-prototype": [
+    [
+      {
+        "target": "/vs/editor/editor.main.js",
+        "requests": 1,
+        "responseBodyBytes": 2747,
+        "startMs": 6.4390625059604645,
+        "requestStart": 0.232,
+        "responseEnd": 115.348,
+        "type": "script"
+      },
+      {
+        "target": "/vs/nls.messages-loader.js",
+        "requests": 1,
+        "responseBodyBytes": 278,
+        "startMs": 6.5218261778354645,
+        "requestStart": 0.513,
+        "responseEnd": 115.265,
+        "type": "script"
+      },
+      {
+        "target": "/vs/editor/editor.main.css",
+        "requests": 1,
+        "responseBodyBytes": 350126,
+        "startMs": 6.5669921934604645,
+        "requestStart": 0.793,
+        "responseEnd": 116.901,
+        "type": "stylesheet"
+      }
+    ],
+    [
+      {
+        "target": "/vs/editor/editor.main.js",
+        "requests": 1,
+        "responseBodyBytes": 2747,
+        "startMs": 4.355029299855232,
+        "requestStart": 0.622,
+        "responseEnd": 105.787,
+        "type": "script"
+      },
+      {
+        "target": "/vs/nls.messages-loader.js",
+        "requests": 1,
+        "responseBodyBytes": 278,
+        "startMs": 4.438037112355232,
+        "requestStart": 1.701,
+        "responseEnd": 106.148,
+        "type": "script"
+      },
+      {
+        "target": "/vs/editor/editor.main.css",
+        "requests": 1,
+        "responseBodyBytes": 350126,
+        "startMs": 4.488085940480232,
+        "requestStart": 1.756,
+        "responseEnd": 108.264,
+        "type": "stylesheet"
+      }
+    ],
+    [
+      {
+        "target": "/vs/editor/editor.main.js",
+        "requests": 1,
+        "responseBodyBytes": 2747,
+        "startMs": 4.483984373509884,
+        "requestStart": 0.424,
+        "responseEnd": 119.882,
+        "type": "script"
+      },
+      {
+        "target": "/vs/nls.messages-loader.js",
+        "requests": 1,
+        "responseBodyBytes": 278,
+        "startMs": 4.381933592259884,
+        "requestStart": 1.434,
+        "responseEnd": 120.707,
+        "type": "script"
+      },
+      {
+        "target": "/vs/editor/editor.main.css",
+        "requests": 1,
+        "responseBodyBytes": 350126,
+        "startMs": 4.430761717259884,
+        "requestStart": 1.473,
+        "responseEnd": 122.954,
+        "type": "stylesheet"
+      }
+    ]
+  ]
+}

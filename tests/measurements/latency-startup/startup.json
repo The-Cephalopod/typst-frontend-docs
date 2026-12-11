@@ -1,0 +1,100 @@
+{
+  "environment": {
+    "browser": "158.0.4370.61",
+    "freshBrowserContexts": true,
+    "cdnMirror": false,
+    "apiDelayMs": 100,
+    "sourceBytes": 111,
+    "warmRuntime": true,
+    "requestedBranch": "main"
+  },
+  "methodology": "Milliseconds. Home timings start at document navigation (TTFB is request-to-responseStart). Editor and first preview start at the real form submit, or immediately before hash navigation when STARTUP_BRANCH is provided, and finish after two animation frames. STARTUP_WARM_RUNTIME initializes real Monaco/Typst outside the timed repository opening; warmupMs reports this excluded work. GitHub reads use a deterministic fixture; apiRequests start/end are relative to the first API request. CDN transfers remain real unless TYPST_CDN_HELPER is set. Fresh contexts isolate browser HTTP cache and storage, but do not reset OS/CDN caches. This is a paint proxy, not input-to-photon latency.",
+  "trials": [
+    {
+      "homeTtfb": 1.7999999970197678,
+      "homeFcp": 324,
+      "homeReady": 80.39999999850988,
+      "editorReady": 483.1000000014901,
+      "firstPreview": 553.1000000014901,
+      "pages": 1,
+      "compiledInWorker": true,
+      "warmupMs": 10826.29999999702,
+      "apiRequests": [
+        {"path":"/repos/fixture/startup","startMs":0,"endMs":115.73020000000179,"durationMs":115.73020000000179},
+        {"path":"/repos/fixture/startup/git/ref/heads/main","startMs":0.1739000000015949,"endMs":115.77370000000155,"durationMs":115.59979999999996},
+        {"path":"/repos/fixture/startup/branches","startMs":117.25370000000112,"endMs":223.53320000000167,"durationMs":106.27950000000055},
+        {"path":"/repos/fixture/startup/git/commits/head","startMs":117.38150000000132,"endMs":223.66020000000026,"durationMs":106.27869999999893},
+        {"path":"/repos/fixture/startup/git/trees/tree","startMs":225.21100000000115,"endMs":331.96020000000135,"durationMs":106.7492000000002},
+        {"path":"/repos/fixture/startup/git/blobs/source","startMs":336.3696,"endMs":440.63300000000163,"durationMs":104.26340000000164}
+      ]
+    },
+    {
+      "homeTtfb": 0.6000000014901161,
+      "homeFcp": 48,
+      "homeReady": 51.599999994039536,
+      "editorReady": 474.19999999552965,
+      "firstPreview": 524.1000000014901,
+      "pages": 1,
+      "compiledInWorker": true,
+      "warmupMs": 7139.89999999851,
+      "apiRequests": [
+        {"path":"/repos/fixture/startup","startMs":0,"endMs":104.931700000001,"durationMs":104.931700000001},
+        {"path":"/repos/fixture/startup/git/ref/heads/main","startMs":0.12819999999919673,"endMs":105.06940000000031,"durationMs":104.94120000000112},
+        {"path":"/repos/fixture/startup/branches","startMs":106.46529999999984,"endMs":213.1094000000012,"durationMs":106.64410000000134},
+        {"path":"/repos/fixture/startup/git/commits/head","startMs":107.09869999999864,"endMs":213.20430000000124,"durationMs":106.1056000000026},
+        {"path":"/repos/fixture/startup/git/trees/tree","startMs":215.40569999999934,"endMs":321.5470999999998,"durationMs":106.14140000000043},
+        {"path":"/repos/fixture/startup/git/blobs/source","startMs":326.5146999999997,"endMs":429.78090000000157,"durationMs":103.26620000000185}
+      ]
+    },
+    {
+      "homeTtfb": 0.5,
+      "homeFcp": 48,
+      "homeReady": 50.69999999552965,
+      "editorReady": 474.19999999552965,
+      "firstPreview": 524.0999999940395,
+      "pages": 1,
+      "compiledInWorker": true,
+      "warmupMs": 6027.10000000149,
+      "apiRequests": [
+        {"path":"/repos/fixture/startup","startMs":0,"endMs":109.0476000000017,"durationMs":109.0476000000017},
+        {"path":"/repos/fixture/startup/git/ref/heads/main","startMs":0.16040000000066357,"endMs":109.08569999999963,"durationMs":108.92529999999897},
+        {"path":"/repos/fixture/startup/branches","startMs":111.27570000000196,"endMs":216.9350000000013,"durationMs":105.65929999999935},
+        {"path":"/repos/fixture/startup/git/commits/head","startMs":112.2439000000013,"endMs":216.98110000000088,"durationMs":104.73719999999958},
+        {"path":"/repos/fixture/startup/git/trees/tree","startMs":219.0020000000004,"endMs":324.69230000000243,"durationMs":105.69030000000203},
+        {"path":"/repos/fixture/startup/git/blobs/source","startMs":328.57860000000073,"endMs":433.1983,"durationMs":104.61969999999928}
+      ]
+    }
+  ],
+  "summary": {
+    "homeTtfb": {
+      "median": 0.6000000014901161,
+      "p95": 1.7999999970197678,
+      "min": 0.5,
+      "max": 1.7999999970197678
+    },
+    "homeFcp": {
+      "median": 48,
+      "p95": 324,
+      "min": 48,
+      "max": 324
+    },
+    "homeReady": {
+      "median": 51.599999994039536,
+      "p95": 80.39999999850988,
+      "min": 50.69999999552965,
+      "max": 80.39999999850988
+    },
+    "editorReady": {
+      "median": 474.19999999552965,
+      "p95": 483.1000000014901,
+      "min": 474.19999999552965,
+      "max": 483.1000000014901
+    },
+    "firstPreview": {
+      "median": 524.1000000014901,
+      "p95": 553.1000000014901,
+      "min": 524.0999999940395,
+      "max": 553.1000000014901
+    }
+  }
+}

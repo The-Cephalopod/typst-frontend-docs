@@ -1,0 +1,71 @@
+{
+  "environment": {
+    "browser": "158.0.4370.61",
+    "freshBrowserContexts": true,
+    "cdnMirror": false,
+    "apiDelayMs": 0,
+    "sourceBytes": 111
+  },
+  "methodology": "Milliseconds. Home timings start at document navigation (TTFB is request-to-responseStart). Editor and first preview start at the real form submit, include real Monaco and Typst initialization, and finish after two animation frames. GitHub reads use a deterministic fixture; CDN transfers remain real unless TYPST_CDN_HELPER is set. Fresh contexts isolate browser HTTP cache and storage, but do not reset OS/CDN caches. This is a paint proxy, not input-to-photon latency.",
+  "trials": [
+    {
+      "homeTtfb": 2.2000000029802322,
+      "homeFcp": 340,
+      "homeReady": 85,
+      "editorReady": 2882.3000000044703,
+      "firstPreview": 6955.70000000298,
+      "pages": 1,
+      "compiledInWorker": true
+    },
+    {
+      "homeTtfb": 0.7000000029802322,
+      "homeFcp": 52,
+      "homeReady": 52,
+      "editorReady": 3178,
+      "firstPreview": 5715.60000000149,
+      "pages": 1,
+      "compiledInWorker": true
+    },
+    {
+      "homeTtfb": 0.8000000044703484,
+      "homeFcp": 48,
+      "homeReady": 48.79999999701977,
+      "editorReady": 4976.20000000298,
+      "firstPreview": 6673.39999999851,
+      "pages": 1,
+      "compiledInWorker": true
+    }
+  ],
+  "summary": {
+    "homeTtfb": {
+      "median": 0.8000000044703484,
+      "p95": 2.2000000029802322,
+      "min": 0.7000000029802322,
+      "max": 2.2000000029802322
+    },
+    "homeFcp": {
+      "median": 52,
+      "p95": 340,
+      "min": 48,
+      "max": 340
+    },
+    "homeReady": {
+      "median": 52,
+      "p95": 85,
+      "min": 48.79999999701977,
+      "max": 85
+    },
+    "editorReady": {
+      "median": 3178,
+      "p95": 4976.20000000298,
+      "min": 2882.3000000044703,
+      "max": 4976.20000000298
+    },
+    "firstPreview": {
+      "median": 6673.39999999851,
+      "p95": 6955.70000000298,
+      "min": 5715.60000000149,
+      "max": 6955.70000000298
+    }
+  }
+}

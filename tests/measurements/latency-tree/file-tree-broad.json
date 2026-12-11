@@ -1,0 +1,48 @@
+{
+  "fixtureFiles": 20000,
+  "inputIntervalMs": 8,
+  "browser": "158.0.4370.61",
+  "coldPathSortSamples": [
+    5.199999995529652,
+    1.8000000044703484,
+    1.1999999955296516,
+    1.5,
+    1.7000000029802322
+  ],
+  "samples": [],
+  "broad": [
+    {
+      "filterToPaintMs": 125.70000000298023,
+      "filterCpuMs": 2.899999998509884,
+      "mountedAtTop": 48,
+      "mountedAtEnd": 47,
+      "scrollToLastPaintMs": 8.200000002980232,
+      "lastPath": "docs/document-19999.typ",
+      "expandToPaintMs": 8.300000004470348,
+      "expandCpuMs": 1.8999999985098839,
+      "expandedMountedRows": 47
+    },
+    {
+      "filterToPaintMs": 87.60000000149012,
+      "filterCpuMs": 4.399999998509884,
+      "mountedAtTop": 48,
+      "mountedAtEnd": 47,
+      "scrollToLastPaintMs": 8.399999998509884,
+      "lastPath": "docs/document-19999.typ",
+      "expandToPaintMs": 8.199999995529652,
+      "expandCpuMs": 2.100000001490116,
+      "expandedMountedRows": 47
+    },
+    {
+      "filterToPaintMs": 87.5,
+      "filterCpuMs": 3.5,
+      "mountedAtTop": 48,
+      "mountedAtEnd": 47,
+      "scrollToLastPaintMs": 8.300000004470348,
+      "lastPath": "docs/document-19999.typ",
+      "expandToPaintMs": 8.399999998509884,
+      "expandCpuMs": 1.3999999985098839,
+      "expandedMountedRows": 47
+    }
+  ]
+}
