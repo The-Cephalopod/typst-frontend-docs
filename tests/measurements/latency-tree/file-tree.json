@@ -1,0 +1,66 @@
+{
+  "fixtureFiles": 20000,
+  "inputIntervalMs": 8,
+  "browser": "158.0.4370.61",
+  "coldPathSortSamples": [
+    4.799999997019768,
+    1.7000000029802322,
+    1.1999999955296516,
+    1.1000000014901161,
+    1.5
+  ],
+  "samples": [
+    {
+      "renderCount": 1,
+      "renderCpuMs": 2.0999999940395355,
+      "burstToPaintMs": 230.29999999701977,
+      "finalInputToPaintMs": 83.29999999701977,
+      "maxFrameGapMs": 124.9,
+      "rows": [
+        "docs/document-01999.typ"
+      ],
+      "runs": [
+        {
+          "query": "document-01999.typ",
+          "duration": 2.0999999940395355,
+          "finished": 410.59999999403954
+        }
+      ]
+    },
+    {
+      "renderCount": 1,
+      "renderCpuMs": 0.8999999985098839,
+      "burstToPaintMs": 229.20000000298023,
+      "finalInputToPaintMs": 84.80000000447035,
+      "maxFrameGapMs": 4.400000000000034,
+      "rows": [
+        "docs/document-01999.typ"
+      ],
+      "runs": [
+        {
+          "query": "document-01999.typ",
+          "duration": 0.8999999985098839,
+          "finished": 646.7999999970198
+        }
+      ]
+    },
+    {
+      "renderCount": 1,
+      "renderCpuMs": 0.8999999985098839,
+      "burstToPaintMs": 233.20000000298023,
+      "finalInputToPaintMs": 87.10000000149012,
+      "maxFrameGapMs": 4.600000000000023,
+      "rows": [
+        "docs/document-01999.typ"
+      ],
+      "runs": [
+        {
+          "query": "document-01999.typ",
+          "duration": 0.8999999985098839,
+          "finished": 885.8999999985099
+        }
+      ]
+    }
+  ],
+  "broad": []
+}

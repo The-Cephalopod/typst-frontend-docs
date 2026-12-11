@@ -19,7 +19,7 @@ The behavior checks cover data loading, startup, editor synchronization, SVG tra
 The VM checks do not execute CDN libraries, WebAssembly or browser rendering. The separate browser check does:
 
 ```sh
-npm install --no-save playwright
+npm install --no-save playwright pngjs
 npx playwright install chromium
 node tests/browser-performance.cjs
 node tests/browser-interactions.cjs
@@ -27,9 +27,14 @@ node tests/browser-fonts.cjs
 node tests/browser-branch-workflow.cjs
 node tests/browser-project-tools.cjs
 node tests/browser-working-state.cjs
+node tests/browser-file-tree.cjs
+node tests/browser-startup.cjs
+node tests/browser-incremental-svg.cjs
+node tests/performance-source-index.cjs
+node tests/performance-source-order.cjs
 ```
 
-Alternatively set `BROWSER_CHANNEL=msedge` to use an installed Microsoft Edge. The app itself remains dependency-free and needs no build step. Playwright is only a test dependency. The test serves the source on a temporary localhost port and uses a fresh headless browser with the real pinned Monaco/Typst CDN modules and fonts. It does not connect to a GitHub account or modify any repository.
+Alternatively set `BROWSER_CHANNEL=msedge` to use an installed Microsoft Edge. The app itself remains dependency-free and needs no build step. Playwright and the differential check's PNG decoder are only test dependencies. The test serves the source on a temporary localhost port and uses a fresh headless browser with the real pinned Monaco/Typst CDN modules and fonts. It does not connect to a GitHub account or modify any repository.
 
 The fixture is approximately 413 KB of Typst source producing 90 pages. The test records 40 typing samples and eight isolated-edit preview samples, then checks viewport mounting, unchanged-page reuse, scrolling, zoom, navigation in both directions, PDF export, syntax recovery, changing page counts and project reset.
 
@@ -56,3 +61,11 @@ Optional environment variables:
 - `TYPST_CDN_HELPER`: serve a local mirror of the pinned CDN assets through a CommonJS module exposing `staticAssets(req, res)` and `rewrite(body)`.
 
 The typing metric runs from the page's keydown handler to the second animation frame. It is a conservative browser paint proxy, not an operating-system input-to-photon measurement. Preview timing includes Playwright dispatch, the compile deadline, real WASM compilation/SVG rendering, DOM mounting, readiness polling and two animation frames. The browser suite asserts correctness and bounded mounted content, not machine-specific millisecond limits.
+
+`browser-file-tree.cjs` measures a burst of real input events against 20,000 repository paths, including render CPU time, final-input-to-two-frame paint time, and final filter correctness. `FILE_TREE_BROAD=1` measures a paused broad query and opening a folder containing all 20,000 files, with scrolling to the last result. `REQUIRE_VIRTUAL_TREE=1` additionally checks bounded mounted rows, selection and dirty state after scrolling away and back, file clicks, viewport resizing, folder collapse, narrow filters and observer cleanup on project reset. Set `BASELINE=1` when measuring the original filter listener. Cold path-sort samples are recorded separately from filter response time.
+
+`performance-source-index.cjs` and `performance-source-order.cjs` require only Node. They execute the application's real functions in a VM using 427 KB, 6.1 MB and 24.4 MB source fixtures. Source indexing records total CPU time and the longest callback; controlled timers exclude deliberate quiet periods and idle scheduling. Source-order measurements call the scanner without its result cache. These are CPU measurements, without browser DOM layout or painting. Both save their JSON evidence when `PERF_ARTIFACT_DIR` is set.
+
+`browser-startup.cjs` measures home, styled editor, compiler/runtime and first-preview readiness, records browser/worker request waterfalls, and checks that all 17 default fonts remain intact. [Controlled startup instructions](helpers/README.md) include exact source-snapshot, cache warm-up and frozen baseline/current commands using the portable `helpers/cdn-mirror.cjs`. The helper caches real pinned dependencies outside the repository and supports a fixed per-response delay; downloaded assets are never included in Git.
+
+`browser-incremental-svg.cjs` runs the production native SVG path with a test-only full-render oracle. It compares every page's selectable text and dimensions and decodes visible PNG screenshots across 13 edit/font/image/reset scenarios. At most four pixels may differ by one channel value for Chromium card-corner rounding; larger differences fail. The oracle must never fall back silently. Its extra full renders are excluded from performance measurements. `benchmark-svg-parts.cjs` separately measures the actual splitter against its original string comparison; `BENCH_CHANGED_PAGES=90` checks a complete-document change. See [PERFORMANCE.md](PERFORMANCE.md) for the measured rounds, final results, and limitations.

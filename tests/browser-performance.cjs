@@ -2,12 +2,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const { chromium } = require('playwright');
 const root = path.resolve(process.env.TYPST_APP_DIR || path.join(__dirname, '..'));
 const baseline = process.env.BASELINE === '1';
 const benchmarkDrafts = !baseline && process.env.ENABLE_TEST_DRAFTS === '1';
 const output = process.env.PERF_ARTIFACT_DIR;
 const summary = {};
+const profile = process.env.PERF_PROFILE === '1';
 const mirror = process.env.TYPST_CDN_HELPER ? require(process.env.TYPST_CDN_HELPER) : null;
 const server = http.createServer((req, res) => {
   if (mirror?.staticAssets(req, res)) return;
@@ -15,6 +17,17 @@ const server = http.createServer((req, res) => {
   const file = path.join(root, req.url.split('?')[0] === '/' ? 'index.html' : req.url.split('?')[0]);
   if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404).end(); return; }
   let body = fs.readFileSync(file);
+  if (profile && file.endsWith('typst-worker.js')) body = body.toString()
+    .replace("  if (typeof svg !== 'string') return null;", "  globalThis.__reusedPages = 0;\n  if (typeof svg !== 'string') return null;")
+    .replace('        position = start + previous.length;', '        globalThis.__reusedPages++;\n        position = start + previous.length;')
+    .replace('  const world = compiler.snapshot(options.root, options.mainFilePath, inputs);',
+      '  const timing = {}; let stage = performance.now();\n  const world = compiler.snapshot(options.root, options.mainFilePath, inputs);\n  timing.snapshot = performance.now() - stage; stage = performance.now();')
+    .replace('  const diagnostics = compileDiagnostics(result?.diagnostics);\n  // An invalid document',
+      '  timing.compile = performance.now() - stage; stage = performance.now();\n  const diagnostics = compileDiagnostics(result?.diagnostics);\n  // An invalid document')
+    .replace(/  const svg = await session\.renderSvg\(\{\}\);\n  return packagePreview\(svg, diagnostics, args(, true)?\);/,
+      (_match, rendererFlag = '') => '  timing.merge = performance.now() - stage; stage = performance.now();\n  const svg = await session.renderSvg({});\n  timing.renderSvg = performance.now() - stage; stage = performance.now();\n  const packaged = packagePreview(svg, diagnostics, args' + rendererFlag + ');\n  timing.package = performance.now() - stage; timing.svgBytes = svg.length;\n  timing.reusedPages = globalThis.__reusedPages; timing.changedPages = packaged.svgDelta?.patches.length;\n  timing.prefixBytes = (packaged.svgDelta || packaged.svgParts)?.prefix.length;\n  return { ...packaged, __profile: timing };')
+    .replace('  return renderIncrementalSvg(engine, preview, session, diagnostics, args);',
+      '  timing.merge = performance.now() - stage; stage = performance.now();\n  const beforeBytes = preview.svgDeltaBytes;\n  const packaged = await renderIncrementalSvg(engine, preview, session, diagnostics, args);\n  timing.renderAndPackage = performance.now() - stage;\n  timing.native = Boolean(preview.svgCache && !preview.svgDisabled);\n  timing.nativePatchBytes = preview.svgDeltaBytes - beforeBytes;\n  timing.changedPages = packaged.svgDelta?.patches.length;\n  return { ...packaged, __profile: timing };');
   if (file.endsWith('app.js')) body = body.toString().replace(/  boot\(\)\.catch\(err => \{[\s\S]*?\n  \}\);\n\}\)\(\);\s*$/, `
     cacheElements();
     window.testApp = { state, els, ensureMonaco, ensureTypstRuntime, compilePreview, onEditorChanged, openFile,
@@ -23,6 +36,9 @@ const server = http.createServer((req, res) => {
       restoreWorkingDraft: typeof restoreWorkingDraft === 'function' ? restoreWorkingDraft : null,
       revealVirtualPreviewSource: typeof revealVirtualPreviewSource === 'function' ? revealVirtualPreviewSource : null };
   })();`);
+  if (profile && file.endsWith('app.js')) body = body.toString().replace(
+    '      if (result.svgParts) previewParts = result.svgParts;',
+    '      if (result.__profile) (window.previewProfiles ||= []).push(result.__profile);\n      if (result.svgParts) previewParts = result.svgParts;');
   res.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html');
   res.end(mirror ? mirror.rewrite(body.toString()) : body);
 });
@@ -33,12 +49,17 @@ const server = http.createServer((req, res) => {
     ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}),
     headless: true,
   });
+  summary.environment = { browser: browser.version(), node: process.version, platform: process.platform,
+    profile, cdnMirror: Boolean(mirror),
+    sourceSha256: Object.fromEntries(['app.js', 'typst-worker.js', 'styles.css'].map(name =>
+      [name, createHash('sha256').update(fs.readFileSync(path.join(root, name))).digest('hex')])) };
   try {
     const page = await browser.newPage({ viewport: { width: 1500, height: 960 } });
     page.on('console', msg => { if (['error', 'warning'].includes(msg.type())) console.log(msg.type(), msg.text().slice(0, 600)); });
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.stack));
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.evaluate(() => { window.initialStart = performance.now(); });
     await page.evaluate(async enableDrafts => {
       const { state, els, ensureMonaco, ensureTypstRuntime, openFile } = testApp;
       els['home-view'].classList.add('hidden'); els['editor-view'].classList.remove('hidden');
@@ -68,7 +89,7 @@ const server = http.createServer((req, res) => {
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     };
     await settled();
-    summary.initial = await page.evaluate(() => ({ worker: typeof $typst.compilePreview === 'function', pages: testApp.state.previewSvgCache?.pages.length, nodes: document.querySelectorAll('#preview-output *').length, longTasks }));
+    summary.initial = await page.evaluate(() => ({ readyMs: performance.now() - initialStart, worker: typeof $typst.compilePreview === 'function', pages: testApp.state.previewSvgCache?.pages.length, nodes: document.querySelectorAll('#preview-output *').length, longTasks }));
     console.log('INITIAL', JSON.stringify(summary.initial));
     await page.waitForTimeout(1000);
     await page.evaluate(() => {
@@ -101,6 +122,11 @@ const server = http.createServer((req, res) => {
       summary.previewTimes.push(await page.evaluate(() => performance.now() - previewStart));
     }
     console.log('PREVIEW', JSON.stringify(summary.previewTimes));
+    if (profile) {
+      summary.workerProfiles = await page.evaluate(() => window.previewProfiles);
+      console.log('WORKER PROFILE', JSON.stringify(summary.workerProfiles?.slice(-8)));
+      assert(summary.workerProfiles?.length > 0, 'Worker stage profiling must run the actual incremental compiler.');
+    }
     if (output) {
       fs.mkdirSync(output, { recursive: true });
       await page.screenshot({ path: path.join(output, 'preview.png') });

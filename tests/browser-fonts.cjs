@@ -16,7 +16,8 @@ const server = http.createServer((req, res) => {
     res.writeHead(404).end();
     return;
   }
-  const body = fs.readFileSync(path.join(root, name), 'utf8');
+  let body = fs.readFileSync(path.join(root, name), 'utf8');
+  if (name === 'app.js') body = body.replace('  boot().catch(err => {', '  window.fontTestState = state;\n  boot().catch(err => {');
   res.writeHead(200, { 'Content-Type': type }).end(mirror ? mirror.rewrite(body) : body);
 });
 
@@ -44,6 +45,8 @@ async function main() {
     ['/repos/fixture/fonts/git/blobs/source', { content: source.toString('base64') }],
     ['/repos/fixture/fonts/git/blobs/font', { content: font.toString('base64') }],
   ]);
+  responses.set('/repos/fixture/fonts/git/trees/font-head', responses.get('/repos/fixture/fonts/git/trees/font-tree'));
+  responses.set('/repos/fixture/fonts/git/trees/plain-head', responses.get('/repos/fixture/fonts/git/trees/plain-tree'));
 
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await chromium.launch({
@@ -91,7 +94,12 @@ async function main() {
     assert.notEqual(await previewText(), customWidth);
 
     await page.locator('#upload-file-input').setInputFiles({ name: 'Roboto.ttf', mimeType: 'font/ttf', buffer: font });
-    await page.waitForFunction(() => document.querySelector('#compile-status').textContent.includes('Up to date'));
+    await page.waitForFunction(() => document.querySelector('#compile-status').textContent.includes('Up to date')).catch(async error => {
+      console.error('FONT RECOVERY', await page.evaluate(() => ({ status: document.querySelector('#compile-status').textContent,
+        diagnostics: fontTestState.diagnostics, compiling: fontTestState.compileInFlight, queued: fontTestState.compileQueued,
+        changes: [...fontTestState.changes.keys()] })));
+      throw error;
+    });
     assert.equal(await previewText(), customWidth);
     console.log('PASS replacing a damaged font clears its warning and restores preview');
 

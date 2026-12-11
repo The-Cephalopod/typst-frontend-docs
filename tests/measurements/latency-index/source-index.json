@@ -1,0 +1,147 @@
+{
+  "scope": "Node VM CPU time; actual application indexer, controlled idle scheduling, no browser rendering",
+  "node": "v24.24.0",
+  "fixtures": [
+    {
+      "sourceBytes": 427000,
+      "repeats": 7000,
+      "visibleAnchors": 8,
+      "samples": [
+        {
+          "cpuMs": 1.7936000000000014,
+          "maxCallbackMs": 1.7759999999999998,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.1177000000000028,
+          "maxCallbackMs": 0.11610000000000298,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.05380000000000251,
+          "maxCallbackMs": 0.05270000000000152,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.03990000000000293,
+          "maxCallbackMs": 0.039100000000001245,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.031699999999997175,
+          "maxCallbackMs": 0.030699999999999505,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.032799999999998164,
+          "maxCallbackMs": 0.03219999999999956,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.035899999999998045,
+          "maxCallbackMs": 0.03539999999999921,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.039400000000000546,
+          "maxCallbackMs": 0.03879999999999839,
+          "callbacks": 2
+        }
+      ]
+    },
+    {
+      "sourceBytes": 6100000,
+      "repeats": 100000,
+      "visibleAnchors": 8,
+      "samples": [
+        {
+          "cpuMs": 11.0461,
+          "maxCallbackMs": 11.017600000000002,
+          "callbacks": 3
+        },
+        {
+          "cpuMs": 0.10999999999999943,
+          "maxCallbackMs": 0.10839999999999606,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.03370000000000317,
+          "maxCallbackMs": 0.032200000000003115,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.033299999999997,
+          "maxCallbackMs": 0.03259999999999508,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.028400000000004866,
+          "maxCallbackMs": 0.02790000000000248,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.027899999999995373,
+          "maxCallbackMs": 0.02740000000000009,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.027799999999992053,
+          "maxCallbackMs": 0.027399999999992986,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.029000000000003467,
+          "maxCallbackMs": 0.028599999999997294,
+          "callbacks": 2
+        }
+      ]
+    },
+    {
+      "sourceBytes": 24400000,
+      "repeats": 400000,
+      "visibleAnchors": 8,
+      "samples": [
+        {
+          "cpuMs": 42.791599999999995,
+          "maxCallbackMs": 42.7632,
+          "callbacks": 3
+        },
+        {
+          "cpuMs": 0.0426000000000073,
+          "maxCallbackMs": 0.041600000000002524,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.029599999999987858,
+          "maxCallbackMs": 0.028999999999996362,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.028100000000009118,
+          "maxCallbackMs": 0.02760000000000673,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.03450000000000841,
+          "maxCallbackMs": 0.034100000000009345,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.028900000000007253,
+          "maxCallbackMs": 0.028500000000008185,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.028000000000005798,
+          "maxCallbackMs": 0.02750000000000341,
+          "callbacks": 2
+        },
+        {
+          "cpuMs": 0.02949999999999875,
+          "maxCallbackMs": 0.02909999999999968,
+          "callbacks": 2
+        }
+      ]
+    }
+  ]
+}

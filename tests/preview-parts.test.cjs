@@ -162,11 +162,40 @@ function transportHandlesPageInsertionAndRemoval() {
   assert.equal(removed.svgDelta.patches.length, 0, 'Removing trailing pages only needs a new page count.');
 }
 
+function rendererFixturePreservesSharedResourcesAndEscapedContent() {
+  const root = '<svg style="overflow: visible;" class="typst-doc" viewBox="0 0 100.000 200.000" width="100.000" height="200.000" data-width="100.000" data-height="200.000" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:h5="http://www.w3.org/1999/xhtml">';
+  const prefix = '<style type="text/css">.typst-page { fill: white; }</style><defs class="glyph"><path id="glyph" d="M0 0L1 1"/></defs><defs class="clip-path"><clipPath id="clip"><path d="M0 0L2 2"/></clipPath></defs><style type="text/css"></style>';
+  const generatedPage = (id, y, content = '') => `<g class="typst-page" transform="translate(0, ${y})" data-tid="p${id}" data-page-width="100" data-page-height="100">${content}</g>`;
+  const content = '<g data-note="quoted > delimiter"><use href="#glyph"/><foreignObject><h5:div>&lt;g class=&quot;typst-page&quot;&gt; &amp; text</h5:div></foreignObject><image href="data:image/svg+xml;base64,PHN2Zy8+"/></g>';
+  const script = '<script type="text/javascript">const fake = \'<g class="typst-page"\'; if (a < b) { example(); }</script>';
+  const first = generatedPage('one', 0, content);
+  const second = generatedPage('two', 100, '<g><path d="M0 0"/></g>');
+  for (const svg of [root + prefix + first + second + script + '</svg>', root + prefix + first + '\n ' + second + ' \n' + script + '</svg>', root + prefix + first + '\n</svg>']) {
+    const generated = split(svg);
+    assert(generated);
+    assert.deepEqual(split(svg, generated.pages), generated);
+    assert.equal(join(generated), svg, 'Renderer splitting must preserve all source bytes.');
+  }
+  for (const svg of [
+    root.replace('overflow: visible;', 'overflow: hidden;') + first + '</svg>',
+    root + first.replace('data-page-width="100"', 'data-page-width="unexpected"') + '</svg>',
+    root + first.replace('data-tid="pone"', 'data-tid="pone" data-typst-label="a-label"') + '</svg>',
+    root + first.replace('class="typst-page"', 'class="other typst-page"') + '</svg>',
+    root + first + '<script type="text/javascript">unfinished</svg>',
+  ]) {
+    const fallback = context.packageSvg(svg, [], {});
+    const general = split(svg);
+    if (general) assert.deepEqual(fallback.svgParts.pages, general.pages);
+    else assert.equal(fallback.svg, svg);
+  }
+}
+
 const tests = [nestedGraphicsAndSharedDefinitionsRemainIntact, pageClassIsReadFromItsOwnAttribute,
   quotedTagDelimitersAndLongAttributeListsRemainIntact,
   scriptsStylesCommentsAndCdataDoNotAlterDepth, emptyPagesAndMalformedFallback,
   largeUnchangedPagesAreStableAcrossEdits, reusedPagesPreserveBoundariesAndValidation,
   transportSendsOnlyChangedPagesForAMatchingRevision,
-  transportRetainsSuccessfulBaseAcrossSyntaxErrorsAndHandlesFallback, transportHandlesPageInsertionAndRemoval];
+  transportRetainsSuccessfulBaseAcrossSyntaxErrorsAndHandlesFallback, transportHandlesPageInsertionAndRemoval,
+  rendererFixturePreservesSharedResourcesAndEscapedContent];
 for (const test of tests) { test(); console.log(`PASS ${test.name}`); }
 console.log(`${tests.length} SVG page-splitting checks passed. These test structure and fallback behavior, not browser rendering.`);

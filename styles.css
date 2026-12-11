@@ -273,6 +273,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .sidebar-search span { color: var(--muted-2); }
 .sidebar-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 11px; }
 .file-tree { overflow: auto; padding: 4px 5px 16px; user-select: none; }
+.file-tree[data-virtualized="true"] { overflow-anchor: none; }
 .tree-row { height: 27px; display: flex; align-items: center; gap: 6px; border-radius: 5px; color: var(--muted); cursor: default; padding-right: 7px; font-size: 12px; }
 .tree-row:hover { background: var(--panel-2); color: var(--text); }
 .tree-row.selected { background: color-mix(in srgb, var(--accent) 13%, var(--panel-2)); color: var(--text); }

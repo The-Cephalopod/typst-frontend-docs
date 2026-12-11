@@ -1,0 +1,525 @@
+{
+  "environment": {
+    "browser": "158.0.4370.61",
+    "node": "v24.24.0",
+    "platform": "win32",
+    "profile": true,
+    "cdnMirror": false,
+    "sourceSha256": {
+      "app.js": "8b856bf8b92b77801a14af15c30f9e30fdee262e987d2e41555ad8d1b1855cca",
+      "typst-worker.js": "bef99489f69246ac1ea9e3ce91b8304a9001e27265b1a70e52037364ad09928c",
+      "styles.css": "76dd8b735ea83e1e8ea0b7f189bd1d855b4fad5dd0f6c5f70bfc4294e7985d15"
+    }
+  },
+  "initial": {
+    "readyMs": 5212.70000000298,
+    "worker": true,
+    "pages": 90,
+    "nodes": 10235,
+    "longTasks": [
+      {
+        "start": 5214.899999991059,
+        "duration": 56
+      }
+    ]
+  },
+  "typing": {
+    "inputTimes": [
+      23.099999994039536,
+      18.599999994039536,
+      23.200000002980232,
+      20.799999997019768,
+      15.700000002980232,
+      15.299999997019768,
+      18.700000002980232,
+      15.099999994039536,
+      17,
+      17.399999991059303,
+      20,
+      16.5,
+      16.5,
+      16.099999994039536,
+      22.099999994039536,
+      21.5,
+      20.5,
+      16.600000008940697,
+      16.899999991059303,
+      20.19999998807907,
+      15.700000002980232,
+      19.5,
+      15.700000002980232,
+      16.299999997019768,
+      15.899999991059303,
+      18.30000001192093,
+      20.5,
+      16.299999997019768,
+      20.799999997019768,
+      20.899999991059303,
+      15.899999991059303,
+      16.5,
+      15.599999994039536,
+      15.900000005960464,
+      15.900000005960464,
+      20,
+      15.700000002980232,
+      16.200000002980232,
+      16.200000002980232,
+      15.799999997019768
+    ],
+    "longTasks": [],
+    "status": "Up to date",
+    "sourceLength": 412931
+  },
+  "previewTimes": [
+    109.1000000089407,
+    135.6000000089407,
+    104.70000000298023,
+    111.20000000298023,
+    105.20000000298023,
+    147.70000000298023,
+    103.70000000298023,
+    99.20000000298023
+  ],
+  "workerProfiles": [
+    {
+      "snapshot": 3,
+      "compile": 318.8999999910593,
+      "merge": 2.9000000059604645,
+      "renderAndPackage": 223.70000000298023,
+      "native": true,
+      "nativePatchBytes": 0
+    },
+    {
+      "snapshot": 0.09999999403953552,
+      "compile": 25.299999997019768,
+      "merge": 0.20000000298023224,
+      "renderAndPackage": 5.700000002980232,
+      "native": true,
+      "nativePatchBytes": 36613,
+      "changedPages": 2
+    },
+    {
+      "snapshot": 0.10000000894069672,
+      "compile": 23.099999994039536,
+      "merge": 0,
+      "renderAndPackage": 0.9000000059604645,
+      "native": true,
+      "nativePatchBytes": 26986,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 24.099999994039536,
+      "merge": 0.10000000894069672,
+      "renderAndPackage": 0.5999999940395355,
+      "native": true,
+      "nativePatchBytes": 27027,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.20000000298023224,
+      "compile": 24.200000002980232,
+      "merge": 0,
+      "renderAndPackage": 0.7999999970197678,
+      "native": true,
+      "nativePatchBytes": 27068,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.10000000894069672,
+      "compile": 24.200000002980232,
+      "merge": 0,
+      "renderAndPackage": 0.699999988079071,
+      "native": true,
+      "nativePatchBytes": 27108,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.20000000298023224,
+      "compile": 22.5,
+      "merge": 0.09999999403953552,
+      "renderAndPackage": 0.800000011920929,
+      "native": true,
+      "nativePatchBytes": 27148,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.09999999403953552,
+      "compile": 30.400000005960464,
+      "merge": 0.09999999403953552,
+      "renderAndPackage": 1.1000000089406967,
+      "native": true,
+      "nativePatchBytes": 27189,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 22.5,
+      "merge": 0,
+      "renderAndPackage": 0.7000000029802322,
+      "native": true,
+      "nativePatchBytes": 27229,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.09999999403953552,
+      "compile": 26.799999997019768,
+      "merge": 0.10000000894069672,
+      "renderAndPackage": 1.2999999970197678,
+      "native": true,
+      "nativePatchBytes": 31500,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 27,
+      "merge": 0.09999999403953552,
+      "renderAndPackage": 0.7999999970197678,
+      "native": true,
+      "nativePatchBytes": 27110,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 24.200000002980232,
+      "merge": 0,
+      "renderAndPackage": 0.5999999940395355,
+      "native": true,
+      "nativePatchBytes": 27150,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 24.099999994039536,
+      "merge": 0,
+      "renderAndPackage": 0.5999999940395355,
+      "native": true,
+      "nativePatchBytes": 27191,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.10000000894069672,
+      "compile": 23.5,
+      "merge": 0,
+      "renderAndPackage": 0.9000000059604645,
+      "native": true,
+      "nativePatchBytes": 36860,
+      "changedPages": 2
+    },
+    {
+      "snapshot": 0,
+      "compile": 23.200000002980232,
+      "merge": 0.09999999403953552,
+      "renderAndPackage": 0.6000000089406967,
+      "native": true,
+      "nativePatchBytes": 26871,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 23.700000002980232,
+      "merge": 0.10000000894069672,
+      "renderAndPackage": 0.5999999940395355,
+      "native": true,
+      "nativePatchBytes": 26911,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.09999999403953552,
+      "compile": 25.700000002980232,
+      "merge": 0.09999999403953552,
+      "renderAndPackage": 0.5,
+      "native": true,
+      "nativePatchBytes": 26951,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 30,
+      "merge": 0.10000000894069672,
+      "renderAndPackage": 0.7000000029802322,
+      "native": true,
+      "nativePatchBytes": 26991,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.10000000894069672,
+      "compile": 23.5,
+      "merge": 0.09999999403953552,
+      "renderAndPackage": 0.5999999940395355,
+      "native": true,
+      "nativePatchBytes": 27031,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 23.399999991059303,
+      "merge": 0,
+      "renderAndPackage": 0.7000000029802322,
+      "native": true,
+      "nativePatchBytes": 27072,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 23.5,
+      "merge": 0,
+      "renderAndPackage": 0.9000000059604645,
+      "native": true,
+      "nativePatchBytes": 31619,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 23.700000002980232,
+      "merge": 0.09999999403953552,
+      "renderAndPackage": 0.5999999940395355,
+      "native": true,
+      "nativePatchBytes": 27072,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 27.200000002980232,
+      "merge": 0.09999999403953552,
+      "renderAndPackage": 1,
+      "native": true,
+      "nativePatchBytes": 40437,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 24.5,
+      "merge": 0,
+      "renderAndPackage": 1,
+      "native": true,
+      "nativePatchBytes": 26992,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.09999999403953552,
+      "compile": 24,
+      "merge": 0.10000000894069672,
+      "renderAndPackage": 0.7999999970197678,
+      "native": true,
+      "nativePatchBytes": 27032,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.09999999403953552,
+      "compile": 23.5,
+      "merge": 0.09999999403953552,
+      "renderAndPackage": 0.7000000029802322,
+      "native": true,
+      "nativePatchBytes": 33519,
+      "changedPages": 2
+    },
+    {
+      "snapshot": 0,
+      "compile": 23.900000005960464,
+      "merge": 0,
+      "renderAndPackage": 0.7000000029802322,
+      "native": true,
+      "nativePatchBytes": 26752,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 24.299999997019768,
+      "merge": 0,
+      "renderAndPackage": 0.5999999940395355,
+      "native": true,
+      "nativePatchBytes": 26792,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.09999999403953552,
+      "compile": 28.200000002980232,
+      "merge": 0,
+      "renderAndPackage": 0.7000000029802322,
+      "native": true,
+      "nativePatchBytes": 26832,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 24.899999991059303,
+      "merge": 0,
+      "renderAndPackage": 0.6000000089406967,
+      "native": true,
+      "nativePatchBytes": 26872,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 23.700000002980232,
+      "merge": 0,
+      "renderAndPackage": 0.7000000029802322,
+      "native": true,
+      "nativePatchBytes": 26912,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 23.400000005960464,
+      "merge": 0.09999999403953552,
+      "renderAndPackage": 0.6000000089406967,
+      "native": true,
+      "nativePatchBytes": 26952,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.09999999403953552,
+      "compile": 24.400000005960464,
+      "merge": 0,
+      "renderAndPackage": 0.8999999910593033,
+      "native": true,
+      "nativePatchBytes": 31539,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 23.400000005960464,
+      "merge": 0.09999999403953552,
+      "renderAndPackage": 0.5,
+      "native": true,
+      "nativePatchBytes": 26952,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 23.899999991059303,
+      "merge": 0,
+      "renderAndPackage": 0.7999999970197678,
+      "native": true,
+      "nativePatchBytes": 34106,
+      "changedPages": 2
+    },
+    {
+      "snapshot": 0.10000000894069672,
+      "compile": 23.399999991059303,
+      "merge": 0,
+      "renderAndPackage": 0.7999999970197678,
+      "native": true,
+      "nativePatchBytes": 26792,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.10000000894069672,
+      "compile": 24,
+      "merge": 0,
+      "renderAndPackage": 0.8999999910593033,
+      "native": true,
+      "nativePatchBytes": 26832,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 24.200000002980232,
+      "merge": 0.10000000894069672,
+      "renderAndPackage": 0.5999999940395355,
+      "native": true,
+      "nativePatchBytes": 26872,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 25.099999994039536,
+      "merge": 0,
+      "renderAndPackage": 0.9000000059604645,
+      "native": true,
+      "nativePatchBytes": 35650,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 23.5,
+      "merge": 0,
+      "renderAndPackage": 0.5999999940395355,
+      "native": true,
+      "nativePatchBytes": 26592,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.10000000894069672,
+      "compile": 23.799999997019768,
+      "merge": 0,
+      "renderAndPackage": 0.5999999940395355,
+      "native": true,
+      "nativePatchBytes": 26632,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 23.799999997019768,
+      "merge": 0.10000000894069672,
+      "renderAndPackage": 0.5999999940395355,
+      "native": true,
+      "nativePatchBytes": 27283,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.09999999403953552,
+      "compile": 31.799999997019768,
+      "merge": 0,
+      "renderAndPackage": 1,
+      "native": true,
+      "nativePatchBytes": 26712,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0.09999999403953552,
+      "compile": 23.599999994039536,
+      "merge": 0.10000000894069672,
+      "renderAndPackage": 0.5999999940395355,
+      "native": true,
+      "nativePatchBytes": 26752,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 25.099999994039536,
+      "merge": 0,
+      "renderAndPackage": 0.7000000029802322,
+      "native": true,
+      "nativePatchBytes": 26792,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 24.299999997019768,
+      "merge": 0.09999999403953552,
+      "renderAndPackage": 0.7000000029802322,
+      "native": true,
+      "nativePatchBytes": 26832,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 24.5,
+      "merge": 0.10000000894069672,
+      "renderAndPackage": 1,
+      "native": true,
+      "nativePatchBytes": 34382,
+      "changedPages": 2
+    },
+    {
+      "snapshot": 0.20000000298023224,
+      "compile": 25.299999997019768,
+      "merge": 0.10000000894069672,
+      "renderAndPackage": 0.5999999940395355,
+      "native": true,
+      "nativePatchBytes": 26712,
+      "changedPages": 1
+    },
+    {
+      "snapshot": 0,
+      "compile": 24.299999997019768,
+      "merge": 0,
+      "renderAndPackage": 0.7000000029802322,
+      "native": true,
+      "nativePatchBytes": 26752,
+      "changedPages": 1
+    }
+  ]
+}

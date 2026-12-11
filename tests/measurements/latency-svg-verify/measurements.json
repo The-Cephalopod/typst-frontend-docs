@@ -1,0 +1,16 @@
+{
+  "initial": {
+    "readyMs": 7600.69999999553,
+    "worker": true,
+    "pages": 90,
+    "nodes": 10235,
+    "longTasks": []
+  },
+  "typing": {
+    "inputTimes": [],
+    "longTasks": [],
+    "status": "Up to date",
+    "sourceLength": 412891
+  },
+  "previewTimes": []
+}

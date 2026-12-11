@@ -13,9 +13,12 @@ const svg = '<svg><g class="typst-page"><path /></g></svg>';
 const vector = new Uint8Array([1]);
 const pdf = new Uint8Array([37, 80, 68, 70]);
 
-function harness() {
+function harness({ native = false } = {}) {
   const calls = [];
-  const control = { invalid: false, renderFails: false };
+  const control = { invalid: false, renderFails: false, badPatch: false };
+  const nativeResources = '<defs class="glyph"><path id="glyph-a" d="M0 0"/></defs><defs class="clip-path"></defs><style type="text/css"></style>';
+  const nativePage = '<g class="typst-page" data-tid="p1"><path/></g>';
+  const wrapper = '<svg><style type="text/css">.typst-page{fill:white}</style><script type="text/javascript">/* static */</script></svg>';
   const compiler = {
     compiler: {
       create_incr_server() {
@@ -57,13 +60,29 @@ function harness() {
     async runWithSession(run) {
       calls.push('session opened');
       try {
-        return await run({
+        let fresh = true;
+        const session = {
           manipulateData({ action, data }) { assert.equal(data, vector); calls.push(action); },
-          async renderSvg() {
+          async renderSvg(options = {}) {
             if (control.renderFails) throw new Error('Renderer failed');
+            if (options.data_selection) {
+              assert.deepEqual(JSON.parse(JSON.stringify(options.data_selection)), { css: true, js: true });
+              calls.push('static wrapper');
+              return wrapper;
+            }
+            if (native) { calls.push('full snapshot'); return '<svg>' + nativeResources + nativePage + '</svg>'; }
             return svg;
           },
-        });
+        };
+        if (native) session.renderSvgDiff = () => {
+          calls.push('native svg');
+          if (fresh) { fresh = false; return '<svg>' + nativeResources + nativePage + '</svg>'; }
+          const page = control.badPatch
+            ? '<g class="typst-page" data-tid="bad" data-reuse-from="missing"></g>'
+            : '<g class="typst-page" data-tid="p1" data-reuse-from="p1"></g>';
+          return '<svg>' + nativeResources + page + '</svg>';
+        };
+        return await run(session);
       } finally {
         calls.push('session freed');
       }
@@ -71,8 +90,8 @@ function harness() {
   };
   const runtime = { async svg() { calls.push('full svg'); return svg; } };
   const context = vm.createContext({ self: {}, engine: { compiler, renderer, runtime, defaultFontUrls: [] }, Uint8Array });
-  vm.runInContext(source + '\ngetEngine = async () => engine; globalThis.workerMethods = methods;', context, { filename: workerPath });
-  return { methods: context.workerMethods, calls, control, compiler };
+  vm.runInContext(source + '\ngetEngine = async () => engine; globalThis.workerMethods = methods; globalThis.expireNative = () => { incrementalPreview.svgDeltaBytes = MAX_NATIVE_SVG_DELTA_BYTES; };', context, { filename: workerPath });
+  return { methods: context.workerMethods, calls, control, compiler, expireNative: context.expireNative };
 }
 
 test('incremental preview keeps its base across invalid source and PDF export', async () => {
@@ -128,6 +147,56 @@ test('the full worker preview remains usable without native incremental bindings
   const result = await methods.compilePreview({ options });
   assert.equal(result.svg, svg);
   assert.deepEqual(calls, ['full vector', 'full svg']);
+});
+
+test('native SVG retains its transport base across syntax errors and PDF without extra worlds', async () => {
+  const { methods, calls, control } = harness({ native: true });
+  const first = await methods.compilePreview({ options, partsOnly: true });
+  assert(first.svgParts.prefix.includes('.typst-page'));
+  control.invalid = true;
+  const invalid = await methods.compilePreview({ options, partsOnly: true, baseRevision: first.svgParts.revision });
+  assert.equal(invalid.svgParts, null);
+  assert.equal(await methods.pdf({ options }), pdf);
+  control.invalid = false;
+  const next = await methods.compilePreview({ options, partsOnly: true, baseRevision: first.svgParts.revision });
+  assert.equal(next.svgDelta.patches.length, 0);
+  assert.equal(calls.filter(call => call === 'static wrapper').length, 1);
+  assert.equal(calls.filter(call => call === 'native svg').length, 2);
+  assert(!calls.includes('full snapshot') && !calls.includes('full vector'));
+  await methods.reset();
+});
+
+test('an invalid native patch falls back once while retaining the incremental compiler and retries after reset', async () => {
+  const { methods, calls, control } = harness({ native: true });
+  await methods.compilePreview({ options, partsOnly: true });
+  control.badPatch = true;
+  const fallback = await methods.compilePreview({ options, partsOnly: true });
+  assert(fallback.svgParts);
+  await methods.compilePreview({ options, partsOnly: true });
+  assert.equal(calls.filter(call => call === 'native svg').length, 2);
+  assert.equal(calls.filter(call => call === 'full snapshot').length, 2);
+  assert.equal(calls.filter(call => call === 'server opened').length, 1);
+  assert(!calls.includes('full vector'));
+  await methods.resetShadow();
+  control.badPatch = false;
+  await methods.compilePreview({ options, partsOnly: true });
+  assert.equal(calls.filter(call => call === 'native svg').length, 3);
+  assert.equal(calls.filter(call => call === 'server opened').length, 2);
+  await methods.reset();
+});
+
+test('native retained-data limit rebases the paired renderer and compiler before the next snapshot', async () => {
+  const { methods, calls, expireNative } = harness({ native: true });
+  const first = await methods.compilePreview({ options, partsOnly: true });
+  expireNative();
+  const rebased = await methods.compilePreview({ options, partsOnly: true, baseRevision: first.svgParts.revision });
+  assert(rebased.svgDelta);
+  assert.equal(rebased.svgDelta.patches.length, 0);
+  assert.equal(calls.filter(call => call === 'server opened').length, 2);
+  assert.equal(calls.filter(call => call === 'server freed').length, 1);
+  assert.equal(calls.filter(call => call === 'native svg').length, 2);
+  assert.equal(calls.filter(call => call === 'static wrapper').length, 1);
+  await methods.reset();
 });
 
 test('repository fonts update once per changed set and are shared by preview and PDF', async () => {

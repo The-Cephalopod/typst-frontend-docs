@@ -1,0 +1,52 @@
+{
+  "fixtureFiles": 20000,
+  "inputIntervalMs": 8,
+  "browser": "158.0.4370.61",
+  "sourceSha256": {
+    "app.js": "8b856bf8b92b77801a14af15c30f9e30fdee262e987d2e41555ad8d1b1855cca",
+    "styles.css": "76dd8b735ea83e1e8ea0b7f189bd1d855b4fad5dd0f6c5f70bfc4294e7985d15"
+  },
+  "coldPathSortSamples": [
+    4.799999997019768,
+    1.5999999940395355,
+    1.1000000089406967,
+    1.2999999970197678,
+    1.3999999910593033
+  ],
+  "samples": [],
+  "broad": [
+    {
+      "filterToPaintMs": 129.69999998807907,
+      "filterCpuMs": 3.4000000059604645,
+      "mountedAtTop": 48,
+      "mountedAtEnd": 47,
+      "scrollToLastPaintMs": 8.300000011920929,
+      "lastPath": "docs/document-19999.typ",
+      "expandToPaintMs": 8.200000002980232,
+      "expandCpuMs": 2,
+      "expandedMountedRows": 47
+    },
+    {
+      "filterToPaintMs": 83.40000000596046,
+      "filterCpuMs": 3.5,
+      "mountedAtTop": 48,
+      "mountedAtEnd": 47,
+      "scrollToLastPaintMs": 8.299999997019768,
+      "lastPath": "docs/document-19999.typ",
+      "expandToPaintMs": 8.199999988079071,
+      "expandCpuMs": 2,
+      "expandedMountedRows": 47
+    },
+    {
+      "filterToPaintMs": 83.29999999701977,
+      "filterCpuMs": 3.7999999970197678,
+      "mountedAtTop": 48,
+      "mountedAtEnd": 47,
+      "scrollToLastPaintMs": 8.299999997019768,
+      "lastPath": "docs/document-19999.typ",
+      "expandToPaintMs": 8.299999997019768,
+      "expandCpuMs": 1.7999999970197678,
+      "expandedMountedRows": 47
+    }
+  ]
+}
