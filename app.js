@@ -45,6 +45,7 @@
     authProvider: 'github',
     authAttempt: 0,
     repo: null,
+    localProject: null,
     branch: null,
     branches: [],
     headSha: null,
@@ -324,6 +325,8 @@
     [
       'home-view','editor-view','connect-github-btn','github-account-label','connect-codeberg-btn','codeberg-account-label',
       'home-theme-btn','open-repo-form','repo-url-input',
+      'open-local-btn','open-local-label','open-local-input','save-local-btn','branch-picker',
+      'folder-actions','export-folder-btn','export-zip-btn',
       'recent-projects','recent-empty','recent-search-input','github-search-form','github-search-input','github-search-results','repo-search-provider',
       'repo-owner-label','repo-name-label','repo-private-badge','repo-title-btn','branch-select','compile-status','refresh-repo-btn',
       'download-pdf-btn','commit-btn','change-count-badge','grammar-toggle-btn','editor-account-btn','file-count-label','new-file-btn','upload-file-btn','upload-folder-btn',
@@ -413,6 +416,7 @@
     return githubProfileRequest.promise;
   }
   function repositoryToken(provider = state.provider) {
+    if (provider === 'local') return null;
     return provider === 'codeberg' ? state.codebergToken : state.token;
   }
   function saveToken(token, remember, provider) {
@@ -468,6 +472,23 @@
       report: toast,
     });
     window.addEventListener('hashchange', route);
+    window.addEventListener('beforeunload', event => {
+      if (!state.localProject || (!state.changes.size && !state.repositoryOperation)) return;
+      event.preventDefault();
+      event.returnValue = true;
+    });
+    els['open-local-btn'].addEventListener('click', () => {
+      if (canPickFolder()) void openLocalProject();
+      else els['open-local-input'].click();
+    });
+    els['open-local-input'].addEventListener('change', event => {
+      const files = Array.from(event.target.files);
+      event.target.value = '';
+      if (files.length) void openLocalProject(files);
+    });
+    els['save-local-btn'].addEventListener('click', saveLocalProject);
+    els['export-folder-btn'].addEventListener('click', () => exportProject(false));
+    els['export-zip-btn'].addEventListener('click', () => exportProject(true));
     window.addEventListener('pagehide', () => { void persistDraft(); });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') void persistDraft();
@@ -542,7 +563,8 @@
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         if (els['editor-view'].classList.contains('hidden')) return;
-        if (state.draft?.offline) {
+        if (state.localProject) void saveLocalProject();
+        else if (state.draft?.offline) {
           void persistDraft().then(ok => toast(ok ? 'Saved in this browser.' : 'Could not save offline edits.', ok ? 'success' : 'error'));
         } else openCommitModal();
       }
@@ -1177,6 +1199,15 @@
   }
 
   function route() {
+    if (state.localProject) {
+      if (location.hash === '#/local') return;
+      if (state.repositoryOperation || (state.changes.size && !confirm('Leave this local project? Changes still in the editor will be lost.'))) {
+        history.pushState(null, '', '#/local');
+        return;
+      }
+      resetProjectState();
+      state.provider = 'github';
+    }
     const parsed = parseHash();
     if (parsed?.type === 'repo' && isRepositoryLoaded(parsed.owner, parsed.repo, parsed.branch, parsed.provider)) return;
     void persistDraft();
@@ -1352,15 +1383,24 @@
   async function openRepository(owner, repo, requestedBranch, serial, provider = 'github', force = false) {
     if (!force && isRepositoryLoaded(owner, repo, requestedBranch, provider)) return;
     if (serial === undefined) serial = ++state.repositoryLoadSerial;
+    const editorReady = beginProject(provider, serial);
+    const local = provider === 'github' && working?.listOffline && await openOfflineCopy(owner, repo, requestedBranch, serial);
+    if (serial !== state.repositoryLoadSerial) return;
+    if (!local) await loadRemoteRepository(owner, repo, requestedBranch, serial, provider);
+    if (serial !== state.repositoryLoadSerial) return;
+    await displayProject(editorReady, serial);
+  }
+
+  function beginProject(provider, serial, localProject = null) {
     resetProjectState();
     state.provider = provider;
+    state.localProject = localProject;
     if (els['editor-workspace']) els['editor-workspace'].inert = true;
     updateAccountUI();
     els['home-view'].classList.add('hidden');
     els['editor-view'].classList.remove('hidden');
-    setCompileStatus('busy', 'Loading repository');
-    const providerLabel = repositoryProviderLabel(provider);
-    setSyncStatus(`Reading ${providerLabel}…`);
+    setCompileStatus('busy', localProject ? 'Opening folder' : 'Loading repository');
+    setSyncStatus(localProject ? 'Local folder' : `Reading ${repositoryProviderLabel(provider)}…`);
 
     const editorReady = ensureMonaco();
     // Attach handlers immediately while repository requests run in parallel.
@@ -1368,11 +1408,10 @@
     ensureTypstRuntime().catch(err => {
       if (serial === state.repositoryLoadSerial) showCompileError(err);
     });
+    return editorReady;
+  }
 
-    const local = provider === 'github' && working?.listOffline && await openOfflineCopy(owner, repo, requestedBranch, serial);
-    if (serial !== state.repositoryLoadSerial) return;
-    if (!local) await loadRemoteRepository(owner, repo, requestedBranch, serial, provider);
-    if (serial !== state.repositoryLoadSerial) return;
+  async function displayProject(editorReady, serial) {
     if (els['editor-workspace']) els['editor-workspace'].inert = false;
     updateChangeUI();
     const main = state.draft?.offline?.mainPath;
@@ -1382,7 +1421,7 @@
       expandParents(main);
     } else chooseInitialMainFile();
     renderFileTree();
-    addRecentProject();
+    if (!state.localProject) addRecentProject();
 
     const openingFile = state.mainPath ? openFile(state.mainPath, { reveal: false, focus: true }) : editorReady;
     const hydratingFiles = hydrateCompilerFS();
@@ -1449,6 +1488,7 @@
     projectTools?.reset();
     void persistDraft();
     state.draft = null;
+    state.localProject = null;
     state.treeTruncated = false;
     state.workingRevision++;
     state.editorDraftRevision = -1;
@@ -1490,6 +1530,13 @@
   }
 
   function updateRepoHeader() {
+    if (state.localProject) {
+      els['repo-owner-label'].textContent = 'Local';
+      els['repo-name-label'].textContent = state.localProject.name;
+      els['repo-private-badge'].classList.add('hidden');
+      els['repo-title-btn'].title = state.localProject.name;
+      return;
+    }
     const r = state.repo;
     els['repo-owner-label'].textContent = r.owner.login;
     els['repo-name-label'].textContent = r.name;
@@ -1947,7 +1994,7 @@
     const label = busy?.syncing ? 'Syncing…' : 'Sync documents';
     if (sync.textContent !== label) sync.textContent = label;
     for (const id of ['commit-btn', 'publish-branch-btn', 'refresh-repo-btn']) {
-      els[id].classList.toggle('hidden', !!copy);
+      els[id].classList.toggle('hidden', !!copy || !!state.localProject);
     }
     status.classList.toggle('hidden', !copy && !busy?.preparing);
     status.classList.toggle('error', !!state.draft?.error);
@@ -2698,6 +2745,7 @@
   }
 
   function requestRepositoryBlob(path, meta) {
+    if (state.localProject) throw new Error('Missing local file: ' + path);
     if (state.draft?.offline) throw new Error('File missing from the offline copy: ' + path);
     if (meta.size > MAX_SINGLE_BLOB_BYTES) {
       throw new Error(`${path} is too large to load in this editor (${formatBytes(meta.size)}).`);
@@ -3127,6 +3175,7 @@
     updateOfflineUI();
     const count = state.changes.size;
     const blocked = Boolean(state.repositoryOperation || els['editor-workspace']?.inert);
+    updateFolderUI(blocked, count);
     els['commit-btn'].disabled = count === 0 || Boolean(state.syncPlan) || blocked;
     els['change-count-badge'].classList.toggle('hidden', count === 0);
     els['change-count-badge'].textContent = count;
@@ -3134,7 +3183,7 @@
     if (els['refresh-repo-btn']) els['refresh-repo-btn'].disabled = !state.headSha || blocked;
     if (els['publish-branch-btn']) els['publish-branch-btn'].disabled = !state.headSha || Boolean(state.syncPlan) || blocked;
     if (els['discard-draft-btn']) {
-      els['discard-draft-btn'].classList.toggle('hidden', count === 0);
+      els['discard-draft-btn'].classList.toggle('hidden', count === 0 || !!state.localProject);
       els['discard-draft-btn'].disabled = blocked;
     }
   }
@@ -4223,6 +4272,185 @@
     if (els['preview-page-label'].textContent !== pageLabel) els['preview-page-label'].textContent = pageLabel;
   }
 
+  let directoryPickerBlocked = false;
+  function canPickFolder() {
+    return !directoryPickerBlocked && typeof window.showDirectoryPicker === 'function';
+  }
+
+  function updateFolderUI(blocked, count) {
+    if (!els['save-local-btn']) return;
+    const local = state.localProject;
+    const importing = local && !local.root;
+    const busy = state.repositoryOperation;
+    const save = els['save-local-btn'];
+    save.classList.toggle('hidden', !local);
+    save.disabled = blocked || (!importing && !count);
+    save.textContent = importing ? 'Download ZIP' : busy?.savingFolder ? 'Saving…' : 'Save folder';
+    els['branch-picker'].classList.toggle('hidden', !!local);
+    els['editor-account-btn'].classList.toggle('hidden', !!local);
+    els['repo-title-btn'].disabled = !!local;
+    els['folder-actions'].classList.toggle('hidden', !!importing);
+    els['export-folder-btn'].classList.toggle('hidden', !canPickFolder());
+    els['export-zip-btn'].textContent = canPickFolder() ? 'ZIP' : 'Download folder (.zip)';
+    for (const id of ['export-folder-btn', 'export-zip-btn']) {
+      els[id].disabled = blocked || (!local && !state.headSha);
+    }
+    if (local && !busy) showRepositoryStatus();
+  }
+
+  async function openLocalProject(input) {
+    const button = els['open-local-btn'];
+    if (button.disabled) return;
+    button.disabled = true;
+    let serial = state.repositoryLoadSerial;
+    const checkCurrent = () => {
+      if (serial !== state.repositoryLoadSerial) throw new DOMException('Project changed.', 'AbortError');
+    };
+    try {
+      const source = input || await window.showDirectoryPicker({ id: 'typst-open', startIn: 'downloads' });
+      checkCurrent();
+      els['open-local-label'].textContent = 'Opening folder…';
+      const { name, root, files } = await window.TypstFolders.read(source, MAX_SINGLE_BLOB_BYTES, MAX_PROJECT_BYTES, checkCurrent);
+      checkCurrent();
+      // Handles and local file names never enter URLs, recents or remote drafts.
+      history.pushState(null, '', '#/local');
+      serial = ++state.repositoryLoadSerial;
+      const editorReady = beginProject('local', serial, { name, root });
+      state.rawTree = Array.from(files, ([path, bytes]) => ({
+        path, size: bytes.length, type: 'blob', mode: '100644',
+      }));
+      state.baseFiles = indexRevision(state.rawTree);
+      state.fileIndex = new Map(state.baseFiles);
+      state.originalBytes = files;
+      state.fileBytes = new Map(files);
+      els['file-count-label'].textContent = files.size + ' files';
+      els['main-file-label'].textContent = 'Choose a main file';
+      updateRepoHeader();
+      if (!root) toast('Local copy opened. Download a ZIP to keep your changes. The original folder stays untouched.', '', 8000);
+      await displayProject(editorReady, serial);
+    } catch (error) {
+      if (!input && error.name === 'SecurityError') {
+        directoryPickerBlocked = true;
+        toast('Direct folder access is unavailable here. Choose Open local folder again to import a copy.', '', 8000);
+      } else if (serial === state.repositoryLoadSerial && error.name !== 'AbortError') {
+        toast('Could not open the local folder. ' + error.message, 'error', 7500);
+      }
+    } finally {
+      button.disabled = false;
+      els['open-local-label'].textContent = 'Open local folder';
+    }
+  }
+
+  async function saveLocalProject() {
+    const project = state.localProject;
+    if (!project || state.repositoryOperation || state.activeModal) return;
+    if (!project.root) return exportProject(true);
+    if (!state.changes.size) return;
+    const operation = { savingFolder: true };
+    state.repositoryOperation = operation;
+    updateChangeUI();
+    const completed = new Map();
+    try {
+      // Request write access in the Save gesture, never when opening a project.
+      if (await project.root.requestPermission({ mode: 'readwrite' }) !== 'granted') {
+        throw new Error('Write access denied. Use Export folder or ZIP to save a copy.');
+      }
+      await flushEditorSync();
+      if (state.localProject !== project) return;
+      const changes = snapshotWorkingChanges();
+      const deletes = [...changes].filter(([, change]) => change.type === 'delete').map(([path]) => path);
+      if (deletes.length && !confirm('Saving will remove these files from disk. Continue?\n\n' + deletes.join('\n'))) return;
+      setSyncStatus('Saving to folder…');
+      await window.TypstFolders.save(project.root, changes, sameBytes, completed);
+      toast('Saved to ' + project.name + '.', 'success');
+    } catch (error) {
+      toast((completed.size ? 'Some files were saved. ' : 'Could not save the folder. ') + error.message, 'error', 8500);
+    } finally {
+      if (state.localProject === project && completed.size) {
+        const entries = Array.from(completed, ([path, change]) => ({
+          path, mode: change.mode, sha: change.type === 'delete' ? null : undefined,
+        }));
+        acceptCommittedFiles(entries, completed);
+      }
+      finishRepositoryOperation(operation);
+    }
+  }
+
+  async function collectProjectFiles() {
+    const { repositoryLoadSerial: serial, fileIndex } = state;
+    if (state.treeTruncated) throw new Error('The repository file list is incomplete. Cannot export this project.');
+    if (state.rawTree.some(entry => entry.type === 'commit')) throw new Error('Export does not support Git submodules.');
+    if (state.editorSyncPending && state.editorSyncPath === state.openPath) captureEditorDraft(state.openPath);
+    // Freeze edited buffers before fetching unopened files at their original blob IDs.
+    const files = new Map();
+    const missing = [];
+    let size = 0;
+    for (const path of effectivePaths()) {
+      const meta = fileIndex.get(path);
+      const bytes = state.fileBytes.get(path);
+      const length = bytes?.length ?? meta.size ?? 0;
+      if (length > MAX_SINGLE_BLOB_BYTES) throw new Error(path + ' exceeds the 25 MB file limit.');
+      size += length;
+      files.set(path, bytes);
+      if (!bytes) missing.push(meta);
+    }
+    if (size > MAX_PROJECT_BYTES) throw new Error('Export exceeds the 80 MB project limit.');
+    let done = 0;
+    await pooled(missing, 5, async meta => {
+      assertCurrentRepository(serial, fileIndex);
+      const blob = await requestRepositoryBlob(meta.path, meta);
+      assertCurrentRepository(serial, fileIndex);
+      if (typeof blob.content !== 'string') throw new Error('Missing file content for ' + meta.path);
+      const bytes = base64ToBytes(blob.content);
+      if (meta.size != null && bytes.length !== meta.size) throw new Error('Incomplete download of ' + meta.path);
+      size += bytes.length - (meta.size || 0);
+      if (size > MAX_PROJECT_BYTES || bytes.length > MAX_SINGLE_BLOB_BYTES) throw new Error('Export exceeds the project limits.');
+      files.set(meta.path, bytes);
+      setSyncStatus('Downloading files ' + (++done) + '/' + missing.length);
+    });
+    return files;
+  }
+
+  async function exportProject(asZip) {
+    if (state.repositoryOperation || (!state.headSha && !state.localProject)) return;
+    const { repositoryLoadSerial: serial, fileIndex } = state;
+    const name = state.localProject?.name || state.repo.name;
+    const operation = { exporting: true };
+    state.repositoryOperation = operation;
+    updateChangeUI();
+    try {
+      // Pick the parent while the click still carries user activation.
+      const parent = asZip ? null : await window.showDirectoryPicker({
+        id: 'typst-export', mode: 'readwrite', startIn: 'downloads',
+      });
+      assertCurrentRepository(serial, fileIndex);
+      setSyncStatus('Preparing export…');
+      const files = await collectProjectFiles();
+      assertCurrentRepository(serial, fileIndex);
+      if (!files.size) throw new Error('There are no files to export.');
+      if (asZip) {
+        const url = URL.createObjectURL(window.TypstFolders.zip(name, files));
+        const link = document.createElement('a');
+        link.download = name + '.zip';
+        link.href = url;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        toast('ZIP download started.', 'success');
+      } else {
+        setSyncStatus('Writing folder…');
+        const folder = await window.TypstFolders.exportFolder(parent, name, files);
+        toast('Exported ' + files.size + ' files to ' + parent.name + '/' + folder + '.', 'success');
+      }
+    } catch (error) {
+      if (!asZip && error.name === 'SecurityError') {
+        directoryPickerBlocked = true;
+        toast('This browser blocked direct folder access. Choose Download folder (.zip) in Files.', 'error', 8000);
+      } else if (error.name !== 'AbortError') toast('Could not export project. ' + error.message, 'error', 8000);
+    } finally {
+      finishRepositoryOperation(operation);
+    }
+  }
+
   async function exportPdf() {
     const { mainPath, repositoryLoadSerial } = state;
     if (!mainPath) return;
@@ -5044,7 +5272,8 @@
     if (!path) return;
     await flushEditorSync();
     if (serial !== state.repositoryLoadSerial || state.openPath !== path) return;
-    if (!confirm(`Delete ${path} from the next commit?`)) return;
+    const message = state.localProject ? `Remove ${path} from the project?` : `Delete ${path} from the next commit?`;
+    if (!confirm(message)) return;
     const meta = state.fileIndex.get(path);
     if (meta?.existing) {
       setWorkingChange(path, { type:'delete' }); state.deletedPaths.add(path); state.sourceTextCache.delete(path);
@@ -5098,7 +5327,7 @@
   }
 
   async function openCommitModal() {
-    if (state.draft?.offline) return;
+    if (state.localProject || state.draft?.offline) return;
     if (!state.changes.size || state.repositoryOperation || state.syncPlan) return;
     const label = repositoryProviderLabel();
     if (!repositoryToken()) { openAuthModal(); toast(`Connect ${label} before committing changes.`, 'error'); return; }
@@ -5756,6 +5985,10 @@
     const el = els['compile-status']; el.className = `status-pill ${kind}`; el.querySelector('span:last-child').textContent = text;
   }
   function showRepositoryStatus() {
+    if (state.localProject) {
+      const mode = state.localProject.root ? 'Local folder' : 'Local copy';
+      return setSyncStatus(state.changes.size ? mode + ' • Unsaved changes' : mode);
+    }
     const source = state.draft?.offline ? 'Offline copy' : repositoryProviderLabel();
     setSyncStatus(state.syncPlan ? 'Resolve sync conflicts' : source + ' • ' + state.branch);
   }
