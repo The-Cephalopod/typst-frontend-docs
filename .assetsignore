@@ -2,6 +2,7 @@
 !/index.html
 !/app.js
 !/working-state.js
+!/offline-worker.js
 !/typst-worker.js
 !/grammar-worker.js
 !/codeberg.js

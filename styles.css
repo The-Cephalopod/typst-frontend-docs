@@ -234,8 +234,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
   grid-template-columns: var(--sidebar-width) 4px minmax(260px, 1fr) 4px var(--preview-width);
   min-height: 0; height: 100%; overflow: hidden;
 }
-.file-sidebar { min-width: 0; min-height: 0; display: grid; grid-template-rows: 42px 32px 42px minmax(0,1fr) 34px; background: var(--panel); border-right: 1px solid var(--line-soft); }
-.file-sidebar[data-project-tool="search"], .file-sidebar[data-project-tool="outline"] { grid-template-rows: 42px 32px minmax(0,1fr) 34px; }
+.file-sidebar { min-width: 0; min-height: 0; display: grid; grid-template-rows: 42px 32px 42px minmax(0,1fr) auto; background: var(--panel); border-right: 1px solid var(--line-soft); }
+.file-sidebar[data-project-tool="search"], .file-sidebar[data-project-tool="outline"] { grid-template-rows: 42px 32px minmax(0,1fr) auto; }
 .project-tool-switcher { display: flex; gap: 3px; padding: 3px 8px; border-bottom: 1px solid var(--line-soft); }
 .project-tool-switcher button { flex: 1; min-width: 0; background: transparent; border: 0; border-radius: 5px; color: var(--muted); font-size: 11px; cursor: pointer; }
 .project-tool-switcher button:hover, .project-tool-switcher [aria-pressed="true"] { background: var(--panel-3); color: var(--text); }
@@ -286,7 +286,12 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .file-type-icon.img { color: #d9a7ec; background: rgba(198,117,225,.10); }
 .file-type-icon.data { color: #82bbed; background: rgba(83,156,220,.10); }
 .file-type-icon.font { color: #efc678; background: rgba(220,171,83,.10); }
-.sidebar-footer { display: flex; align-items: center; border-top: 1px solid var(--line-soft); padding: 0 7px; }
+.sidebar-footer { display: grid; gap: 4px; border-top: 1px solid var(--line-soft); padding: 4px 7px; }
+#edit-offline-btn { min-height: 29px; margin-bottom: 4px; font-size: 12px; }
+#offline-status { padding: 2px 7px 7px; font-size: 11px; line-height: 1.5; color: var(--accent-strong); }
+#offline-status.error { color: var(--danger); }
+#offline-projects a { min-height: 0; gap: 7px; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+#offline-projects span { color: var(--muted); font-size: 12px; }
 .main-file-btn { width: 100%; min-width: 0; display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 7px; border-radius: 5px; background: transparent; color: var(--muted); font-size: 10px; text-align: left; }
 .main-file-btn:hover { background: var(--panel-2); color: var(--text); }
 .main-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }

@@ -54,6 +54,16 @@
         </form>
       </section>
 
+      <section id="offline-section" class="projects-section hidden" aria-labelledby="offline-heading">
+        <div class="section-heading-row">
+          <div>
+            <h2 id="offline-heading">Offline documents</h2>
+            <p>Open a copy saved in this browser. Use Sync documents in the editor to publish your edits and remove the copy.</p>
+          </div>
+        </div>
+        <div id="offline-projects" class="project-grid"></div>
+      </section>
+
       <section class="projects-section">
         <div class="section-heading-row">
           <div>
@@ -118,6 +128,7 @@
         <button id="refresh-repo-btn" class="icon-btn" title="Sync with GitHub" aria-label="Sync remote changes">↻</button>
         <button id="publish-branch-btn" class="secondary-btn slim" disabled>Branch / PR</button>
         <button id="download-pdf-btn" class="secondary-btn slim" disabled>Export PDF</button>
+        <button id="sync-documents-btn" class="primary-btn slim hidden" title="Publish all changes to this GitHub branch and remove the offline copy">Sync documents</button>
         <button id="commit-btn" class="primary-btn slim" disabled>
           Commit <span id="change-count-badge" class="button-badge hidden">0</span>
         </button>
@@ -187,6 +198,8 @@
             <span class="main-dot"></span>
             <span class="truncate">Main: <strong id="main-file-label">main.typ</strong></span>
           </button>
+          <button id="edit-offline-btn" type="button" class="secondary-btn slim hidden" title="Save the current GitHub branch in this browser">Edit document offline</button>
+          <div id="offline-status" role="status" class="hidden"></div>
         </div>
         <input id="upload-file-input" type="file" multiple class="hidden" />
         <input id="upload-folder-input" type="file" multiple webkitdirectory directory class="hidden" />

@@ -275,6 +275,56 @@ async function main() {
     await page.locator('#preview-output image').first().waitFor();
     assert.deepEqual(errors, []);
     console.log('PASS image paste adds a working asset and renders it in the worker preview');
+    // Exercise a cold reload through the service worker and native IndexedDB.
+    await page.locator('#discard-draft-btn').click();
+    await page.waitForFunction(() => !testApp.state.changes.size && !testApp.state.repositoryOperation);
+    await page.locator('#edit-offline-btn').click();
+    await page.waitForFunction(() => !testApp.state.repositoryOperation && testApp.state.draft.storedCopy,
+      null, { timeout: 150000 });
+    await page.locator('#sync-documents-btn').waitFor();
+    const before = patches.length;
+    await page.context().setOffline(true);
+    await page.reload();
+    await ready(page, head);
+    assert(await page.locator('#sync-documents-btn').isDisabled());
+    await page.waitForFunction(() => document.querySelector('#compile-status').textContent.includes('Up to date'));
+    await open(page, 'untouched.txt');
+    assert.equal(await page.evaluate(() => testApp.state.editor.getValue()), 'Fetched remote update');
+    await edit(page, 'Written offline');
+    await save(page);
+    await page.locator('.editor-brand').click();
+    await page.locator('#offline-projects a').waitFor();
+    await page.reload();
+    await page.locator('#offline-projects a').click();
+    await ready(page, head);
+    await open(page, 'untouched.txt');
+    assert.equal(await page.evaluate(() => testApp.state.editor.getValue()), 'Written offline');
+    await page.context().setOffline(false);
+    await page.waitForFunction(() => !document.getElementById('sync-documents-btn').disabled);
+    assert.equal(patches.length, before);
+    rejectPush = true;
+    await page.locator('#sync-documents-btn').click();
+    await page.getByText(/Offline copy kept.*Controlled push failure/).waitFor();
+    assert.equal(await page.evaluate(async () => (await TypstWorkingState.listOffline()).length), 1);
+    rejectPush = false;
+    await page.locator('#sync-documents-btn').click();
+    await page.getByText('Synced with GitHub. Removed the offline copy.').waitFor();
+    assert.equal(blobs.get(patches.at(-1).find(item => item.path === 'untouched.txt').sha).toString(), 'Written offline');
+    assert.deepEqual(await page.evaluate(async () => {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('typstgit-working-drafts');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const counts = await Promise.all(['drafts', 'files', 'snapshots'].map(store => new Promise(resolve => {
+        const request = db.transaction(store).objectStore(store).count();
+        request.onsuccess = () => resolve(request.result);
+      })));
+      db.close();
+      return counts;
+    }), [0, 0, 0]);
+    assert.deepEqual(errors, []);
+    console.log('PASS offline reload, preview, manual sync, retry and atomic snapshot removal');
   } finally {
     await browser.close();
     server.close();

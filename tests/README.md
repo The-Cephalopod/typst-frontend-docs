@@ -1,5 +1,15 @@
 # Regression checks
 
+## Offline editing
+
+Open a GitHub branch over HTTPS or localhost and choose **Edit document offline** in Files. Wait for **Ready offline** before disconnecting. Reopen from **Offline documents** in the same browser profile. Keep the browser session open if your GitHub token is session-only. Clearing site data removes unsynced edits.
+
+Reconnect and choose **Sync documents** to publish all pending changes to the current branch. Resolve conflicting edits, then sync again. A successful sync removes the branch snapshot and draft. The shared editor, compiler and fonts remain cached. Uncached external packages require a connection. Preparation needs a complete tree and uses the 80 MB project and 25 MB file limits.
+
+The working-state browser check reloads the editor and home page with networking disabled and verifies manual sync, recovery from a rejected push and cleanup using native IndexedDB.
+
+## Automated checks
+
 Run from the repository root with Node.js 18 or later. No dependencies or build step are required:
 
 ```sh
@@ -9,6 +19,7 @@ node --check typst-worker.js
 node --check grammar-worker.js
 node --check codeberg.js
 node --check working-state.js
+node --check offline-worker.js
 node --check project-tools.js
 ```
 
