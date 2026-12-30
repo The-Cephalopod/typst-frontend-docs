@@ -5,13 +5,20 @@
   let database;
   function openDrafts() {
     if (!database) database = new Promise((resolve, reject) => {
-      const request = indexedDB.open('typstgit-working-drafts', 1);
-      request.onupgradeneeded = () => {
-        request.result.createObjectStore('drafts', { keyPath: 'scope' });
-        const files = request.result.createObjectStore('files', { keyPath: ['scope', 'path'] });
-        files.createIndex('scope', 'scope');
+      const request = indexedDB.open('typstgit-working-drafts', 2);
+      request.onupgradeneeded = event => {
+        if (event.oldVersion < 1) {
+          request.result.createObjectStore('drafts', { keyPath: 'scope' });
+          const files = request.result.createObjectStore('files', { keyPath: ['scope', 'path'] });
+          files.createIndex('scope', 'scope');
+        }
+        request.result.createObjectStore('snapshots');
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => { db.close(); database = null; };
+        resolve(db);
+      };
       request.onerror = () => reject(request.error);
       request.onblocked = () => reject(new Error('Close other editor windows to enable draft storage.'));
     }).catch(error => { database = null; throw error; });
@@ -25,18 +32,31 @@
     });
   }
 
-  async function readDraft(scope) {
+  // Home only needs the small headers. Load file contents for one branch at a time.
+  async function listOffline() {
     const db = await openDrafts();
-    const tx = db.transaction(['drafts', 'files']);
+    const tx = db.transaction('drafts');
+    const headers = tx.objectStore('drafts').getAll();
+    await transactionDone(tx);
+    return headers.result.filter(header => header.offline);
+  }
+
+  async function readDraft(scope, includeSnapshot = false) {
+    const db = await openDrafts();
+    const tx = db.transaction(['drafts', 'files', 'snapshots']);
+    const snapshot = includeSnapshot && tx.objectStore('snapshots').get(scope);
     const header = tx.objectStore('drafts').get(scope);
     const files = tx.objectStore('files').index('scope').getAll(scope);
     await transactionDone(tx);
-    return header.result && { ...header.result, files: files.result };
+    return header.result && { ...header.result, files: files.result, snapshot: snapshot?.result };
   }
 
-  async function writeDraft(header, updates, expectedVersion, source) {
+  // Change the snapshot and draft in one transaction. An ordinary autosave
+  // only touches the small header and files edited since the last write.
+  async function writeDraft(header, updates, expectedVersion, source, snapshot, expectedCopy) {
     const db = await openDrafts();
-    const tx = db.transaction(['drafts', 'files'], 'readwrite');
+    const tx = db.transaction(['drafts', 'files', 'snapshots'], 'readwrite');
+    const snapshots = tx.objectStore('snapshots');
     const files = tx.objectStore('files');
     const drafts = tx.objectStore('drafts');
     const existing = drafts.get(header.scope);
@@ -44,16 +64,20 @@
     let collision = false;
     const remove = scope => {
       drafts.delete(scope);
+      snapshots.delete(scope);
       files.delete(IDBKeyRange.bound([scope], [scope, []]));
     };
     const save = () => {
       if ((existing.result?.version || 0) !== expectedVersion ||
-          (source && (previous.result?.version || 0) !== source.version)) {
+          existing.result?.offline?.id !== expectedCopy ||
+          (source && ((previous.result?.version || 0) !== source.version ||
+            previous.result?.offline?.id !== source.copy))) {
         collision = true;
         tx.abort();
         return;
       }
       if (header.keep) {
+        if (snapshot) snapshots.put(snapshot, header.scope);
         for (const [path, value] of updates) {
           if (value) files.put({ ...value, scope: header.scope, path });
           else files.delete([header.scope, path]);
@@ -197,5 +221,5 @@
     return moves;
   }
 
-  window.TypstWorkingState = { readDraft, writeDraft, changeGroups, splitLines, lineHunks, mergeText, remoteMoves };
+  window.TypstWorkingState = { readDraft, writeDraft, listOffline, changeGroups, splitLines, lineHunks, mergeText, remoteMoves };
 })();

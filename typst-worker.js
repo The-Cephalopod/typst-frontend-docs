@@ -603,6 +603,12 @@ async function compileIncrementalPreview(compiler, renderer, args, engine) {
 }
 
 const methods = {
+  async offlineAssets() {
+    const { defaultFontUrls } = await getEngine();
+    const packages = performance.getEntriesByType('resource')
+      .map(entry => entry.name).filter(url => url.startsWith('https://packages.typst.org/preview/'));
+    return [RUNTIME_URL, COMPILER_WASM_URL, RENDERER_WASM_URL, ...defaultFontUrls, ...packages];
+  },
   async init() {
     await getEngine();
     return { compilerReady: true, rendererReady: true };

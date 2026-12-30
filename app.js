@@ -50,6 +50,7 @@
     headSha: null,
     baseTreeSha: null,
     rawTree: [],
+    treeTruncated: false,
     baseFiles: new Map(),
     fileIndex: new Map(),
     fileBytes: new Map(),
@@ -333,6 +334,7 @@
       'status-current-file','cursor-position','repo-sync-status','modal-backdrop','auth-modal','auth-modal-title','auth-token-copy','auth-token-help',
       'github-token-input','remember-token-checkbox','auth-error','disconnect-github-btn','save-github-token-btn',
       'commit-modal','commit-modal-title','commit-summary','commit-message-input','commit-error',
+      'offline-section','offline-projects','offline-status','edit-offline-btn','sync-documents-btn',
       'draft-status','discard-draft-btn','sync-modal','sync-conflicts','sync-error','apply-sync-btn',
       'publish-branch-btn','branch-modal','branch-name','branch-target','branch-title','branch-body',
       'branch-create-pr','branch-progress','branch-error','branch-run-btn','branch-current',
@@ -350,7 +352,7 @@
     if (localStorage.getItem(STORAGE.grammar) === 'true') setGrammarEnabled(true);
     loadToken();
     bindEvents();
-    validateStoredToken();
+    if (navigator.onLine !== false) validateStoredToken();
     route();
   }
 
@@ -449,6 +451,7 @@
       els['editor-account-btn'].title = label;
       els['editor-account-btn'].setAttribute('aria-label', label);
     }
+    if (!els['home-view']?.classList.contains('hidden')) void renderOfflineProjects();
     els['disconnect-github-btn']?.classList.toggle('hidden', !repositoryToken(state.authProvider));
   }
 
@@ -484,6 +487,10 @@
     els['repo-title-btn'].addEventListener('click', () => { if (state.repo) window.open(state.repo.html_url, '_blank', 'noopener'); });
     els['branch-select'].addEventListener('change', onBranchChange);
     els['refresh-repo-btn'].addEventListener('click', syncCurrentRepository);
+    els['edit-offline-btn'].addEventListener('click', prepareOfflineCopy);
+    els['sync-documents-btn'].addEventListener('click', syncDocuments);
+    window.addEventListener('online', updateOfflineUI);
+    window.addEventListener('offline', updateOfflineUI);
     els['discard-draft-btn']?.addEventListener('click', discardWorkingDraft);
     els['apply-sync-btn']?.addEventListener('click', resolveSyncConflicts);
     els['publish-branch-btn']?.addEventListener('click', openBranchModal);
@@ -534,7 +541,10 @@
       if (e.key === 'Escape' && state.activeModal) closeModal();
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        if (!els['editor-view'].classList.contains('hidden')) openCommitModal();
+        if (els['editor-view'].classList.contains('hidden')) return;
+        if (state.draft?.offline) {
+          void persistDraft().then(ok => toast(ok ? 'Saved in this browser.' : 'Could not save offline edits.', ok ? 'success' : 'error'));
+        } else openCommitModal();
       }
     });
     els['preview-output'].addEventListener('click', handlePreviewClick);
@@ -1134,6 +1144,7 @@
     };
     service = {
       isWorkerRuntime: true,
+      offlineAssets: () => request('offlineAssets'),
       getCompiler: async () => compiler,
       resetShadow: async () => { const result = await request('resetShadow'); previewParts = null; return result; },
       mapShadow: (path, bytes) => request('mapShadow', { path, bytes }),
@@ -1212,6 +1223,7 @@
     els['editor-view'].classList.add('hidden');
     els['home-view'].classList.remove('hidden');
     renderRecents();
+    void renderOfflineProjects();
   }
 
   function repoHash(provider, owner, repo, branch) {
@@ -1255,6 +1267,88 @@
       state.branch === (requestedBranch || state.repo.default_branch);
   }
 
+  async function tokenIdentity(token) {
+    const digest = await crypto.subtle.digest('SHA-256', encoder.encode(token));
+    return 'connection:' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  function profileIdentity(profile) {
+    return 'user:' + (profile.id ?? profile.login.toLowerCase());
+  }
+
+  async function offlineCopies() {
+    if (!working?.listOffline || typeof indexedDB === 'undefined' || !window.crypto?.subtle) return [];
+    const token = state.token;
+    await draftWrites;
+    const headers = await working.listOffline();
+    if (!headers.length) return [];
+    // Reopen with the same credential offline, or a verified replacement
+    // for the same account. Never store a token in the project snapshot.
+    const connection = token ? await tokenIdentity(token) : null;
+    if (token !== state.token) return [];
+    return headers.filter(({ offline }) => {
+      if (!token) return offline.account === 'anonymous';
+      if (state.profile && offline.account.startsWith('user:')) return offline.account === profileIdentity(state.profile);
+      return offline.connection === connection;
+    });
+  }
+
+  async function renderOfflineProjects() {
+    const list = els['offline-projects'];
+    if (!list) return;
+    const { token, repositoryLoadSerial: serial } = state;
+    const copies = await offlineCopies().catch(() => []);
+    if (token !== state.token || serial !== state.repositoryLoadSerial) return;
+    list.replaceChildren();
+    els['offline-section'].classList.toggle('hidden', !copies.length);
+    for (const { offline: { repo, branch, size } } of copies) {
+      const card = document.createElement('a');
+      card.className = 'project-card';
+      card.href = repoHash('github', repo.owner.login, repo.name, branch);
+      const title = document.createElement('strong');
+      title.textContent = repo.owner.login + '/' + repo.name;
+      const detail = document.createElement('span');
+      detail.textContent = branch + ' · ' + formatBytes(size);
+      card.append(title, detail);
+      list.appendChild(card);
+    }
+  }
+
+  async function openOfflineCopy(owner, name, branch, serial) {
+    const token = state.token;
+    const copies = await offlineCopies().catch(() => []);
+    const match = copies.find(({ offline: { repo, branch: savedBranch } }) =>
+      repo.owner.login.toLowerCase() === owner.toLowerCase() && repo.name.toLowerCase() === name.toLowerCase() &&
+      (branch || repo.default_branch) === savedBranch);
+    if (!match || serial !== state.repositoryLoadSerial) return false;
+    const saved = await working.readDraft(match.scope, true);
+    if (serial !== state.repositoryLoadSerial || token !== state.token || !saved?.offline) return false;
+    const { offline, snapshot } = saved;
+    if (offline.id !== match.offline.id || !snapshot || snapshot.headSha !== saved.headSha) {
+      throw new Error('The offline copy changed or is incomplete. Reopen the project to retry.');
+    }
+    const files = indexRevision(snapshot.tree);
+    for (const path of files.keys()) {
+      if (!snapshot.bytes.has(path)) throw new Error('File missing from the offline copy: ' + path);
+    }
+    state.repo = offline.repo;
+    state.branch = offline.branch;
+    state.headSha = saved.headSha;
+    state.baseTreeSha = saved.treeSha;
+    state.rawTree = snapshot.tree;
+    state.baseFiles = files;
+    state.fileIndex = new Map(files);
+    state.originalBytes = snapshot.bytes;
+    state.fileBytes = new Map(snapshot.bytes);
+    state.draft = { scope: saved.scope, account: offline.account, offline, paths: new Set(),
+      version: saved.version, savedAt: saved.savedAt, storedCopy: offline.id, storedHeadSha: saved.headSha };
+    applyDraftChanges(new Map(saved.files.map(file => [file.path, file])));
+    updateRepoHeader();
+    renderBranches();
+    showDraftStatus();
+    return true;
+  }
+
   async function openRepository(owner, repo, requestedBranch, serial, provider = 'github', force = false) {
     if (!force && isRepositoryLoaded(owner, repo, requestedBranch, provider)) return;
     if (serial === undefined) serial = ++state.repositoryLoadSerial;
@@ -1275,6 +1369,36 @@
       if (serial === state.repositoryLoadSerial) showCompileError(err);
     });
 
+    const local = provider === 'github' && working?.listOffline && await openOfflineCopy(owner, repo, requestedBranch, serial);
+    if (serial !== state.repositoryLoadSerial) return;
+    if (!local) await loadRemoteRepository(owner, repo, requestedBranch, serial, provider);
+    if (serial !== state.repositoryLoadSerial) return;
+    if (els['editor-workspace']) els['editor-workspace'].inert = false;
+    updateChangeUI();
+    const main = state.draft?.offline?.mainPath;
+    if (main && state.fileIndex.has(main) && !state.deletedPaths.has(main)) {
+      state.mainPath = main;
+      els['main-file-label'].textContent = main;
+      expandParents(main);
+    } else chooseInitialMainFile();
+    renderFileTree();
+    addRecentProject();
+
+    const openingFile = state.mainPath ? openFile(state.mainPath, { reveal: false, focus: true }) : editorReady;
+    const hydratingFiles = hydrateCompilerFS();
+    // Share the main file request and discover dependencies while Monaco loads.
+    hydratingFiles.catch(() => {});
+    await openingFile;
+    if (serial !== state.repositoryLoadSerial) return;
+    if (!state.mainPath) showNoTypstFiles();
+
+    showRepositoryStatus();
+    hydratingFiles.then(() => {
+      if (serial === state.repositoryLoadSerial) scheduleCompile(0);
+    }).catch(showCompileError);
+  }
+
+  async function loadRemoteRepository(owner, repo, requestedBranch, serial, provider) {
     const client = provider === 'codeberg' ? await ensureCodebergClient() : repositoryClient(provider);
     if (serial !== state.repositoryLoadSerial) return;
     const draftAccount = working && typeof indexedDB !== 'undefined' ? identifyDraftAccount() : null;
@@ -1291,34 +1415,11 @@
     updateRepoHeader();
 
     renderBranches();
-    client.getBranches(owner, repo).then(branches => {
-      if (serial !== state.repositoryLoadSerial) return;
-      state.branches = branches;
-      renderBranches();
-    }).catch(() => {});
+    loadBranches(client, owner, repo, serial);
     const ref = await (requestedRef || client.getRef(owner, repo, state.branch));
     if (serial !== state.repositoryLoadSerial) return;
     if (!await loadTreeAtRef(ref.object.sha, serial, client)) return;
     await restoreWorkingDraft(serial, draftAccount);
-    if (serial !== state.repositoryLoadSerial) return;
-    if (els['editor-workspace']) els['editor-workspace'].inert = false;
-    updateChangeUI();
-    chooseInitialMainFile();
-    renderFileTree();
-    addRecentProject();
-
-    const openingFile = state.mainPath ? openFile(state.mainPath, { reveal: false, focus: true }) : editorReady;
-    const hydratingFiles = hydrateCompilerFS();
-    // Share the main file request and discover dependencies while Monaco loads.
-    hydratingFiles.catch(() => {});
-    await openingFile;
-    if (serial !== state.repositoryLoadSerial) return;
-    if (!state.mainPath) showNoTypstFiles();
-
-    setSyncStatus(state.syncPlan ? 'Resolve sync conflicts' : `${providerLabel} • ${state.branch}`);
-    hydratingFiles.then(() => {
-      if (serial === state.repositoryLoadSerial) scheduleCompile(0);
-    }).catch(showCompileError);
   }
 
   async function loadTreeAtRef(commitSha, serial = state.repositoryLoadSerial, client = repositoryClient()) {
@@ -1332,6 +1433,7 @@
     if (serial !== state.repositoryLoadSerial) return false;
     const tree = await (treeRead || client.getTree(owner.login, repo, commit.tree.sha));
     if (serial !== state.repositoryLoadSerial) return false;
+    state.treeTruncated = Boolean(tree.truncated);
     if (tree.truncated) toast(`This repository is very large. ${repositoryProviderLabel()} returned a truncated file tree.`, 'error', 6000);
     state.headSha = commitSha;
     state.baseTreeSha = commit.tree.sha;
@@ -1347,6 +1449,7 @@
     projectTools?.reset();
     void persistDraft();
     state.draft = null;
+    state.treeTruncated = false;
     state.workingRevision++;
     state.editorDraftRevision = -1;
     state.syncPlan = null;
@@ -1396,6 +1499,14 @@
     els['refresh-repo-btn'].title = `Sync with ${providerLabel}`;
   }
 
+  function loadBranches(client, owner, repo, serial) {
+    client.getBranches(owner, repo).then(branches => {
+      if (serial !== state.repositoryLoadSerial) return;
+      state.branches = branches;
+      renderBranches();
+    }).catch(() => {});
+  }
+
   function renderBranches() {
     const select = els['branch-select'];
     select.innerHTML = '';
@@ -1436,11 +1547,10 @@
       if (provider === 'codeberg') state.codebergProfile = profile;
       else state.profile = profile;
       updateAccountUI();
-      return 'user:' + (profile.id ?? profile.login.toLowerCase());
+      return profileIdentity(profile);
     }
     // Repository-scoped tokens may lack permission to read their account.
-    const digest = await crypto.subtle.digest('SHA-256', encoder.encode(token));
-    return 'connection:' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    return tokenIdentity(token);
   }
 
   function queueDraftSave(path) {
@@ -1503,13 +1613,13 @@
     el.title = draft?.error || (draft?.savedAt ? new Date(draft.savedAt).toLocaleString() : '');
   }
 
-  function persistDraft() {
+  function persistDraft(finishCopy = false) {
     const draft = state.draft;
     if (!draft) return Promise.resolve(true);
     if (state.editorSyncPending && state.editorSyncPath === state.openPath) captureEditorDraft(state.openPath);
     clearTimeout(draft.timer);
     draft.timer = null;
-    if (!draft.paths.size && !draft.headerDirty) return draft.write || Promise.resolve(true);
+    if (!finishCopy && !draft.paths.size && !draft.headerDirty) return draft.write || Promise.resolve(true);
     const changes = state.changes;
     const paths = draft.paths;
     draft.paths = new Set();
@@ -1522,25 +1632,35 @@
         type: change.type, bytes: change.bytes, mode: state.fileIndex.get(path)?.mode,
         renameFrom: change.renameFrom,
         base: base && { path, type: 'blob', sha: base.sha, size: base.size, mode: base.mode, existing: true },
-        baseBytes: state.originalBytes.get(path),
+        baseBytes: draft.offline ? undefined : state.originalBytes.get(path),
       }];
     });
+    // Undo and discard must leave a clean offline project usable. Only retire
+    // the snapshot on explicit sync, with no newer edits awaiting publication.
+    const offline = draft.offline && !(finishCopy && !changes.size)
+      ? { ...draft.offline, mainPath: state.mainPath } : null;
+    const snapshot = offline && draft.storedHeadSha !== state.headSha
+      ? { headSha: state.headSha, tree: state.rawTree, bytes: new Map(state.originalBytes) } : null;
     const header = {
-      scope: draft.scope, headSha: state.headSha, treeSha: state.baseTreeSha, savedAt: Date.now(),
-      workflow: state.branchWorkflow && { ...state.branchWorkflow }, keep: Boolean(changes.size || state.branchWorkflow),
+      offline, scope: draft.scope, headSha: state.headSha, treeSha: state.baseTreeSha, savedAt: Date.now(),
+      workflow: state.branchWorkflow && { ...state.branchWorkflow }, keep: Boolean(offline || changes.size || state.branchWorkflow),
     };
-    draft.write = draftWrites = draftWrites.then(() => working.writeDraft(header, updates, draft.version || 0, draft.source)).then(version => {
+    draft.write = draftWrites = draftWrites.then(() => working.writeDraft(header, updates, draft.version || 0,
+      draft.source, snapshot, draft.storedCopy)).then(version => {
+      draft.storedCopy = header.offline?.id;
+      draft.storedHeadSha = header.offline && header.headSha;
+      if (finishCopy && !header.offline) draft.offline = null;
       draft.version = version;
       draft.source = null;
       draft.savedAt = header.keep ? header.savedAt : null;
       draft.error = '';
-      if (draft === state.draft) showDraftStatus();
+      if (draft === state.draft) { showDraftStatus(); updateOfflineUI(); }
       return true;
     }, error => {
       for (const path of paths) draft.paths.add(path);
       draft.headerDirty = true;
       draft.error = error.message;
-      if (draft === state.draft) showDraftStatus();
+      if (draft === state.draft) { showDraftStatus(); updateOfflineUI(); }
       return false;
     });
     return draft.write;
@@ -1579,6 +1699,11 @@
       await draftWrites;
       const saved = await working.readDraft(draft.scope);
       if (state.draft !== draft || serial !== state.repositoryLoadSerial || !saved) return;
+      // The profile lookup may just have verified a replacement credential.
+      if (saved.offline) {
+        if (await openOfflineCopy(state.repo.owner.login, state.repo.name, state.branch, serial)) return;
+        throw new Error('Reopen the repository to load its offline copy.');
+      }
       state.branchWorkflow = saved.workflow;
       draft.savedAt = saved.savedAt;
       draft.version = saved.version;
@@ -1623,18 +1748,30 @@
       if (draft) {
         const account = await identifyDraftAccount();
         if (serial !== state.repositoryLoadSerial || state.draft !== draft) return;
-        if (account === draft.account) return;
+        if (account === draft.account) {
+          if (draft.offline && state.token) {
+            const connection = await tokenIdentity(state.token);
+            if (serial !== state.repositoryLoadSerial || state.draft !== draft) return;
+            draft.offline.connection = connection;
+            draft.headerDirty = true;
+            await persistDraft();
+          }
+          return;
+        }
         const scope = draftScope(account);
-        if (carryAnonymous && draft.account === 'anonymous' && state.changes.size) {
+        if (carryAnonymous && draft.account === 'anonymous' && (state.changes.size || draft.offline)) {
           const existing = await working.readDraft(scope);
           if (serial !== state.repositoryLoadSerial || state.draft !== draft) return;
           if (!existing) {
-            if (!await persistDraft() || serial !== state.repositoryLoadSerial || state.draft !== draft) return;
-            state.draft = { account, scope, paths: new Set(state.changes.keys()),
-              source: { scope: draft.scope, version: draft.version || 0 }, headerDirty: true };
-            await persistDraft();
+            const offline = draft.offline && { ...draft.offline, account, connection: await tokenIdentity(state.token) };
+            if (serial !== state.repositoryLoadSerial || state.draft !== draft || !await persistDraft()) return;
+            if (serial !== state.repositoryLoadSerial || state.draft !== draft) return;
+            state.draft = { account, scope, offline, paths: new Set(state.changes.keys()),
+              source: { scope: draft.scope, version: draft.version || 0, copy: draft.storedCopy }, headerDirty: true };
+            if (!await persistDraft()) throw new Error('The signed-out draft is still saved. Retry connecting to move it to this account.');
             return;
           }
+          if (draft.offline) toast('This account has its own draft. Disconnect to return to the signed-out copy.', 'error', 7000);
         }
       }
       await openRepository(repo.owner.login, repo.name, branch, undefined, provider, true);
@@ -1667,6 +1804,7 @@
     if (!meta) return undefined;
     if (meta.size > MAX_SINGLE_BLOB_BYTES) throw new Error(`${meta.path} is too large for a line-by-line comparison.`);
     const blob = await context.client.getBlob(context.owner, context.name, meta.sha);
+    if (typeof blob.content !== 'string') throw new Error('Missing file content for ' + meta.path + '.');
     return base64ToBytes(blob.content);
   }
 
@@ -1697,6 +1835,7 @@
   async function buildSyncPlan(latest, snapshot, context) {
     const base = state.baseFiles;
     const remote = latest.files;
+    const readRemote = async file => latest.bytes?.get(file.path) || fetchBaseBytes(context, file);
     const moves = working.remoteMoves(base, remote);
     const groups = working.changeGroups(snapshot);
     const obstructed = obstructedFiles(latest.tree, snapshot);
@@ -1731,7 +1870,7 @@
         !next || local.type === 'delete' ? 'Delete conflict' : 'Both sides changed this file';
       entry.conflict = movedTo ? `${conflict} · Remote moved to ${movedTo}` : conflict;
       if (from && !remote.has(from) && next && next.size === local.bytes?.length && next.size <= MAX_DIFF_BYTES) {
-        const theirs = await fetchBaseBytes(context, next).catch(() => null);
+        const theirs = await readRemote(next).catch(() => null);
         if (sameBytes(local.bytes, theirs)) { keep.clear(); entry.conflict = null; return; }
         entry.remoteBytes = theirs;
       }
@@ -1741,7 +1880,7 @@
         if (Math.max(previous?.size || 0, local.bytes.length, next.size || 0) > MAX_DIFF_BYTES) return;
         try {
           const [before, theirs] = await Promise.all([
-            local.baseBytes || fetchBaseBytes(context, previous), fetchBaseBytes(context, next),
+            local.baseBytes || fetchBaseBytes(context, previous), readRemote(next),
           ]);
           if (sameBytes(local.bytes, theirs)) { keep.clear(); entry.conflict = null; return; }
           entry.remoteBytes = theirs;
@@ -1789,11 +1928,218 @@
       openSyncResolution(plan);
     } else {
       await installSyncPlan(plan, new Map(), initial);
-      if (!initial && serial === state.repositoryLoadSerial) toast('Synced the branch and kept your working changes.', 'success');
+      if (!initial && !state.draft?.offline && serial === state.repositoryLoadSerial) toast('Synced the branch and kept your working changes.', 'success');
+    }
+  }
+
+  function updateOfflineUI() {
+    const prepare = els['edit-offline-btn'];
+    if (!prepare) return;
+    const sync = els['sync-documents-btn'];
+    const status = els['offline-status'];
+    const copy = state.draft?.offline;
+    const busy = state.repositoryOperation;
+    const blocked = Boolean(busy || els['editor-workspace'].inert);
+    prepare.classList.toggle('hidden', state.provider !== 'github' || !state.headSha || !!copy);
+    prepare.disabled = blocked || !!state.syncPlan;
+    sync.classList.toggle('hidden', !copy);
+    sync.disabled = blocked || navigator.onLine === false;
+    const label = busy?.syncing ? 'Syncing…' : 'Sync documents';
+    if (sync.textContent !== label) sync.textContent = label;
+    for (const id of ['commit-btn', 'publish-branch-btn', 'refresh-repo-btn']) {
+      els[id].classList.toggle('hidden', !!copy);
+    }
+    status.classList.toggle('hidden', !copy && !busy?.preparing);
+    status.classList.toggle('error', !!state.draft?.error);
+    if (copy) {
+      const count = state.changes.size;
+      const pending = count ? count + (count === 1 ? ' change' : ' changes') : 'No changes';
+      const detail = navigator.onLine === false ? 'Reconnect to sync' : pending;
+      const message = state.draft.error || 'Offline copy · ' + formatBytes(copy.size) + ' · ' + detail;
+      if (status.textContent !== message) status.textContent = message;
+    } else if (busy?.preparing) status.textContent = busy.progress || 'Preparing offline copy…';
+  }
+
+  async function prepareEditorAssets() {
+    if (!navigator.serviceWorker || !window.caches) {
+      throw new Error('Offline editing requires service workers and browser storage. Use HTTPS or localhost.');
+    }
+    const registration = await navigator.serviceWorker.register('./offline-worker.js');
+    await Promise.all([ensureMonaco(), ensureTypstRuntime()]);
+    await state.compilerHydrationPromise?.catch(() => {});
+    await state.compilePromise?.catch(() => {});
+    const assets = await window.$typst.offlineAssets();
+    // Include the hashed chunks requested by the actual AMD loader. Resource
+    // timing includes scripts which the loader removed from the document.
+    const vs = new URL('https://cdn.jsdelivr.net/npm/monaco-editor@0.56.0/min/vs/', document.baseURI).href;
+    const resources = [...document.scripts].map(script => script.src)
+      .concat(performance.getEntriesByType('resource').map(entry => entry.name));
+    assets.push(vs + 'loader.js', vs + 'editor/editor.main.js', vs + 'editor/editor.main.css',
+      ...resources.filter(url => url.startsWith(vs)));
+    const channel = new MessageChannel();
+    let timer;
+    try {
+      await new Promise((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('Offline setup timed out. Check your connection and retry.')), 120000);
+        channel.port1.onmessage = ({ data }) => data.ready ? resolve() :
+          reject(new Error('Could not cache the editor and preview. ' + data.error));
+        navigator.serviceWorker.ready.then(ready => {
+          if (ready.scope !== registration.scope) throw new Error('The offline worker has the wrong scope.');
+          ready.active.postMessage({ type: 'prepare', assets }, [channel.port2]);
+        }).catch(reject);
+      });
+    } finally {
+      clearTimeout(timer);
+      channel.port1.close();
+    }
+  }
+
+  // Build a complete immutable base, including unopened and locally deleted
+  // files. Deduplicate identical blobs and reuse downloads across revisions.
+  async function downloadOfflineBase(files, context, progress) {
+    const entries = [...files.values()];
+    let size = 0;
+    for (const file of entries) {
+      if (file.size > MAX_SINGLE_BLOB_BYTES) throw new Error(file.path + ' exceeds the 25 MB file limit.');
+      size += file.size || 0;
+    }
+    if (size > MAX_PROJECT_BYTES) throw new Error('This branch exceeds the 80 MB project limit.');
+    const bySha = new Map();
+    for (const [path, file] of state.baseFiles) {
+      const original = state.originalBytes.get(path);
+      if (original) bySha.set(file.sha, original);
+    }
+    const bytes = new Map();
+    size = 0;
+    await pooled(entries, 5, async file => {
+      if (!context.isCurrent()) throw new Error('Project changed during download.');
+      if (!bySha.has(file.sha)) bySha.set(file.sha, fetchBaseBytes(context, file));
+      const content = await bySha.get(file.sha);
+      if (!context.isCurrent()) throw new Error('Project changed during download.');
+      if (file.size != null && content.length !== file.size) throw new Error('Incomplete download of ' + file.path + '.');
+      size += content.length;
+      if (size > MAX_PROJECT_BYTES) throw new Error('This branch exceeds the 80 MB project limit.');
+      bytes.set(file.path, content);
+      progress?.(bytes.size, entries.length);
+    });
+    return { bytes, size };
+  }
+
+  async function prepareOfflineCopy() {
+    const { draft, repo, branch } = state;
+    if (state.provider !== 'github' || !state.headSha || draft?.offline || state.repositoryOperation || state.syncPlan) return;
+    if (!draft || !window.crypto?.subtle) return toast('Offline editing needs local storage and HTTPS or localhost.', 'error');
+    if (state.treeTruncated) return toast('GitHub returned an incomplete file list. Cannot save this branch offline.', 'error');
+    if (state.branchWorkflow) return toast('Finish or reset the branch workflow before saving offline.', 'error');
+    const context = currentRepositoryContext();
+    const operation = { preparing: true };
+    state.repositoryOperation = operation;
+    updateChangeUI();
+    try {
+      const connection = state.token ? await tokenIdentity(state.token) : null;
+      if (!context.isCurrent()) return;
+      const { bytes, size } = await downloadOfflineBase(state.baseFiles, context, (done, total) => {
+        operation.progress = 'Saving files ' + done + '/' + total;
+        els['offline-status'].textContent = operation.progress;
+      });
+      if (!context.isCurrent()) return;
+      operation.progress = 'Saving the editor and preview…';
+      updateOfflineUI();
+      await prepareEditorAssets();
+      if (!context.isCurrent()) return;
+      await flushEditorSync();
+      if (!context.isCurrent()) return;
+      state.originalBytes = bytes;
+      for (const [path, data] of bytes) {
+        if (!state.changes.has(path)) state.fileBytes.set(path, data);
+      }
+      draft.offline = {
+        id: crypto.randomUUID(), account: draft.account, connection, size, branch,
+        repo: { owner: { login: context.owner }, name: context.name, full_name: repo.full_name,
+          private: repo.private, default_branch: repo.default_branch, html_url: repo.html_url },
+      };
+      draft.headerDirty = true;
+      if (!await persistDraft()) {
+        draft.offline = null;
+        throw new Error(draft.error || 'Check available storage and try again.');
+      }
+      if (context.isCurrent()) toast('Ready offline. Edits stay in this browser until you choose Sync documents.', 'success', 6000);
+    } catch (error) {
+      if (context.isCurrent()) toast('Could not prepare offline copy. ' + error.message, 'error', 7000);
+    } finally {
+      finishRepositoryOperation(operation);
+    }
+  }
+
+  async function syncDocuments() {
+    const { draft, repositoryLoadSerial: serial } = state;
+    if (!draft?.offline || state.repositoryOperation || !state.headSha) return;
+    if (navigator.onLine === false) return toast('Reconnect to sync. Your offline copy is still here.', 'error');
+    if (!state.token && state.changes.size) {
+      openAuthModal('github');
+      return toast('Connect GitHub, then choose Sync documents again to publish your edits.');
+    }
+    const operation = { syncing: true };
+    const current = () => state.repositoryOperation === operation && state.draft === draft && serial === state.repositoryLoadSerial;
+    state.repositoryOperation = operation;
+    updateChangeUI();
+    setSyncStatus('Checking GitHub…');
+    try {
+      await flushEditorSync();
+      if (!current()) return;
+      const revision = state.workingRevision;
+      const edit = state.editRevision;
+      // Check the saved version even when this tab has no pending edits.
+      draft.headerDirty = true;
+      if (!await persistDraft()) throw new Error(draft.error);
+      if (!current()) return;
+      const context = currentRepositoryContext();
+      const ref = await github.getRef(context.owner, context.name, context.branch);
+      if (!current() || !context.isCurrent()) return;
+      let latest;
+      if (ref.object.sha !== state.headSha) {
+        latest = await fetchRevision(context, ref.object.sha);
+        if (!current() || !context.isCurrent()) return;
+        Object.assign(latest, await downloadOfflineBase(latest.files, context));
+        if (!current() || !context.isCurrent()) return;
+      }
+      if (revision !== state.workingRevision || edit !== state.editRevision) {
+        throw new Error('Edits arrived while checking GitHub. Sync again to include them.');
+      }
+      if (latest) {
+        await syncToRevision(latest, serial);
+        if (!current() || state.syncPlan || state.headSha !== latest.sha) return;
+      } else state.syncPlan = null;
+
+      const snapshot = snapshotWorkingChanges();
+      if (!await persistDraft()) throw new Error(draft.error);
+      if (!current()) return;
+      if (snapshot.size) {
+        if (!state.token) throw new Error('Connect GitHub to publish your edits.');
+        setSyncStatus('Publishing to GitHub…');
+        const result = await publishCommit(currentRepositoryContext(), 'Sync offline edits to Typst project', snapshot);
+        if (!result || !current()) return;
+      }
+      // acceptCommittedFiles keeps edits made during the push. Block input
+      // only for the final version-checked local transaction.
+      els['editor-workspace'].inert = true;
+      if (!await persistDraft(true)) throw new Error(draft.error);
+      if (!current()) return;
+      if (draft.offline) toast('Newer edits are saved offline. Sync again when ready.', 'success', 6000);
+      else {
+        toast('Synced with GitHub. Removed the offline copy.', 'success');
+        if (!state.branches.length) loadBranches(github, context.owner, context.name, serial);
+      }
+    } catch (error) {
+      if (current()) toast('Offline copy kept. ' + error.message, 'error', 7000);
+    } finally {
+      if (current()) els['editor-workspace'].inert = false;
+      finishRepositoryOperation(operation);
     }
   }
 
   async function syncCurrentRepository() {
+    if (state.draft?.offline) return;
     if (!state.repo || !state.headSha || state.repositoryOperation || els['editor-workspace']?.inert) return;
     const context = currentRepositoryContext();
     const operation = {};
@@ -1823,7 +2169,7 @@
     if (state.repositoryOperation !== operation) return;
     state.repositoryOperation = null;
     updateChangeUI();
-    setSyncStatus(state.syncPlan ? 'Resolve sync conflicts' : `${repositoryProviderLabel()} • ${state.branch}`);
+    showRepositoryStatus();
   }
 
   function openSyncResolution(plan) {
@@ -1899,9 +2245,17 @@
     updateChangeUI();
     try {
       await installSyncPlan(plan, choices);
+      if (state.repositoryOperation !== operation) return;
+      if (state.draft?.offline && !await persistDraft()) {
+        if (state.repositoryOperation === operation) {
+          closeModal();
+          toast('Resolutions are open, but saving failed. ' + state.draft.error, 'error', 7000);
+        }
+        return;
+      }
       if (state.repositoryOperation === operation) {
         if (state.activeModal === 'sync-modal') closeModal();
-        toast('Applied sync resolutions.', 'success');
+        toast(state.draft?.offline ? 'Resolutions saved offline. Choose Sync documents to publish.' : 'Applied sync resolutions.', 'success');
       }
     } catch (error) {
       if (state.repositoryOperation === operation) showInlineError(els['sync-error'], error.message);
@@ -1920,8 +2274,8 @@
         const base = latest.files.get(path);
         const manual = decision?.choice === 'manual' && path === entry.group.path;
         const bytes = manual ? encoder.encode(decision.text) : change.bytes;
-        const original = sameBlob(base, state.baseFiles.get(path)) ? change.baseBytes :
-          (path === entry.group.path ? entry.remoteBytes : undefined);
+        const original = latest.bytes?.get(path) || (sameBlob(base, state.baseFiles.get(path)) ? change.baseBytes :
+          (path === entry.group.path ? entry.remoteBytes : undefined));
         if (change.type === 'delete' ? !base : !change.renameFrom && sameBytes(bytes, original)) continue;
         nextChanges.set(path, { ...change, bytes, baseBytes: original, mode: base?.mode || change.mode,
           type: change.type === 'delete' ? 'delete' : base ? 'modify' : 'add',
@@ -1952,6 +2306,13 @@
     state.baseTreeSha = latest.treeSha;
     state.rawTree = latest.tree;
     state.baseFiles = latest.files;
+    if (state.draft?.offline) {
+      if (latest.bytes) {
+        state.originalBytes = latest.bytes;
+        state.draft.offline.size = latest.size;
+      }
+      state.fileBytes = new Map(state.originalBytes);
+    }
     state.fileIndex = new Map(latest.files);
     state.fileRequests = new Map();
     state.syncPlan = null;
@@ -2337,6 +2698,7 @@
   }
 
   function requestRepositoryBlob(path, meta) {
+    if (state.draft?.offline) throw new Error('File missing from the offline copy: ' + path);
     if (meta.size > MAX_SINGLE_BLOB_BYTES) {
       throw new Error(`${path} is too large to load in this editor (${formatBytes(meta.size)}).`);
     }
@@ -2762,6 +3124,7 @@
   }
 
   function updateChangeUI(path = null) {
+    updateOfflineUI();
     const count = state.changes.size;
     const blocked = Boolean(state.repositoryOperation || els['editor-workspace']?.inert);
     els['commit-btn'].disabled = count === 0 || Boolean(state.syncPlan) || blocked;
@@ -4716,7 +5079,9 @@
       const b = document.createElement('button'); b.className = `choice-item${path === state.mainPath ? ' active' : ''}`;
       b.innerHTML = `<span class="file-type-icon typ">T</span><span class="truncate">${escapeHtml(path)}</span>`;
       b.addEventListener('click', async () => {
-        state.mainPath = path; els['main-file-label'].textContent = path; closeModal(); await openFile(path); scheduleCompile(0);
+        state.mainPath = path;
+        if (state.draft?.offline) { state.draft.headerDirty = true; queueDraftSave(); }
+        els['main-file-label'].textContent = path; closeModal(); await openFile(path); scheduleCompile(0);
       });
       els['main-file-list'].appendChild(b);
     }
@@ -4733,6 +5098,7 @@
   }
 
   async function openCommitModal() {
+    if (state.draft?.offline) return;
     if (!state.changes.size || state.repositoryOperation || state.syncPlan) return;
     const label = repositoryProviderLabel();
     if (!repositoryToken()) { openAuthModal(); toast(`Connect ${label} before committing changes.`, 'error'); return; }
@@ -4890,6 +5256,7 @@
     }
     acceptCommittedFiles(result.treeEntries, snapshot);
     if (workflow) workflow.committed = result.sha;
+    if (state.draft?.offline) return result;
     if (state.draft) {
       state.draft.headerDirty = true;
       void persistDraft();
@@ -4931,6 +5298,7 @@
   }
 
   async function openBranchModal() {
+    if (state.draft?.offline) return;
     if (!state.headSha || state.syncPlan || state.repositoryOperation) return;
     if (!repositoryToken()) { openAuthModal(); return; }
     const context = currentRepositoryContext();
@@ -5386,6 +5754,10 @@
 
   function setCompileStatus(kind, text) {
     const el = els['compile-status']; el.className = `status-pill ${kind}`; el.querySelector('span:last-child').textContent = text;
+  }
+  function showRepositoryStatus() {
+    const source = state.draft?.offline ? 'Offline copy' : repositoryProviderLabel();
+    setSyncStatus(state.syncPlan ? 'Resolve sync conflicts' : source + ' • ' + state.branch);
   }
   function setSyncStatus(text) { if (els['repo-sync-status']) els['repo-sync-status'].textContent = text; }
   function toast(message, type = '', duration = 3500) {
