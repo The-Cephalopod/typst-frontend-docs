@@ -1,5 +1,14 @@
 # Regression checks
 
+## Local folders and export
+
+- From the home page, choose **Open local folder** and select a project, for example a subfolder of Downloads. Verify the main file opens, #include paths resolve and nested images appear in the preview. No GitHub or Codeberg connection is required.
+- In browsers with directory write support, use **Save folder** or Ctrl/⌘+S and grant write access. Only changed files are written. Confirm any deletions. Edit a file externally and verify saving a conflicting edit stops and offers a separate export. Local sessions live in memory, so save before leaving.
+- In **Files**, choose **Export folder** and select a parent directory. Check the new subfolder includes unsaved edits, renames, unopened files and binary assets, with deleted files omitted. Repeat and check the first export remains unchanged. This exports the working files of the open branch without Git history or credentials.
+- **ZIP** downloads the same project as an archive. Browsers without directory access import a copy with the folder input and use ZIP downloads to preserve edits. They cannot save directly into the original folder.
+
+The 25 MB file and 80 MB project limits apply to opening and exporting folders. Truncated trees and Git submodules prevent a complete export.
+
 ## Offline editing
 
 Open a GitHub branch over HTTPS or localhost and choose **Edit document offline** in Files. Wait for **Ready offline** before disconnecting. Reopen from **Offline documents** in the same browser profile. Keep the browser session open if your GitHub token is session-only. Clearing site data removes unsynced edits.
@@ -21,6 +30,7 @@ node --check codeberg.js
 node --check working-state.js
 node --check offline-worker.js
 node --check project-tools.js
+node --check project-folders.js
 ```
 
 The tests evaluate the actual `app.js` in a Node VM with startup disabled, minimal DOM doubles and controlled GitHub, Monaco and Typst responses. They cover shared dependency startup, retries, bounded import discovery, cache isolation, overlapping editor/data loading and cancellation when routes change.

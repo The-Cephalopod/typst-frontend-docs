@@ -38,7 +38,7 @@
     <main class="home-main">
       <section class="hero">
         <h1>Superior Typst</h1>
-        <p>Paste a GitHub or Codeberg repository link to get started</p>
+        <p>Open a GitHub or Codeberg repository, or choose a folder on your computer.</p>
 
         <form id="open-repo-form" class="open-repo-card">
           <div class="repo-input-wrap">
@@ -52,6 +52,14 @@
           </div>
           <button class="primary-btn" type="submit">Open project</button>
         </form>
+        <button type="button" class="secondary-btn" id="open-local-btn">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+            <path d="M3 19V5a1 1 0 0 1 1-1h6l2 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/>
+            <path d="M3 10h18"/>
+          </svg>
+          <span id="open-local-label">Open local folder</span>
+        </button>
+        <input id="open-local-input" type="file" webkitdirectory multiple class="hidden" />
       </section>
 
       <section id="offline-section" class="projects-section hidden" aria-labelledby="offline-heading">
@@ -114,7 +122,7 @@
           </button>
           <span id="repo-private-badge" class="tiny-badge hidden">private</span>
         </div>
-        <label class="branch-select-wrap" title="Branch">
+        <label id="branch-picker" class="branch-select-wrap" title="Branch">
           <span>⑂</span>
           <select id="branch-select" aria-label="Branch"></select>
         </label>
@@ -129,6 +137,7 @@
         <button id="publish-branch-btn" class="secondary-btn slim" disabled>Branch / PR</button>
         <button id="download-pdf-btn" class="secondary-btn slim" disabled>Export PDF</button>
         <button id="sync-documents-btn" class="primary-btn slim hidden" title="Publish all changes to this GitHub branch and remove the offline copy">Sync documents</button>
+        <button id="save-local-btn" type="button" class="primary-btn slim hidden" title="Save local changes (Ctrl or ⌘ + S)">Save folder</button>
         <button id="commit-btn" class="primary-btn slim" disabled>
           Commit <span id="change-count-badge" class="button-badge hidden">0</span>
         </button>
@@ -198,6 +207,10 @@
             <span class="main-dot"></span>
             <span class="truncate">Main: <strong id="main-file-label">main.typ</strong></span>
           </button>
+          <div id="folder-actions" class="folder-actions">
+            <button id="export-folder-btn" type="button" class="secondary-btn slim" title="Choose where to create a new folder with all project files and edits">Export folder</button>
+            <button id="export-zip-btn" type="button" class="secondary-btn slim" aria-label="Download project as ZIP" title="Download the project folder as a ZIP file">ZIP</button>
+          </div>
           <button id="edit-offline-btn" type="button" class="secondary-btn slim hidden" title="Save the current GitHub branch in this browser">Edit document offline</button>
           <div id="offline-status" role="status" class="hidden"></div>
         </div>
@@ -442,6 +455,7 @@
 
   <script src="./working-state.js"></script>
   <script src="./project-tools.js"></script>
+  <script src="./project-folders.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

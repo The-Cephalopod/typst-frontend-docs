@@ -5,7 +5,7 @@ const scope = self.registration.scope;
 const cacheName = 'typstgit-editor-v1:' + scope;
 const absolute = path => new URL(path, scope).href;
 const shell = new Set([
-  './', 'app.js', 'styles.css', 'working-state.js', 'project-tools.js', 'typst-worker.js', 'grammar-worker.js',
+  './', 'app.js', 'styles.css', 'working-state.js', 'project-tools.js', 'project-folders.js', 'typst-worker.js', 'grammar-worker.js',
 ].map(absolute));
 const dependencies = [
   'https://cdn.jsdelivr.net/npm/monaco-editor@0.56.0/min/vs/',

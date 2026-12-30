@@ -154,6 +154,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
   border-radius: 13px;
   box-shadow: var(--shadow);
 }
+#open-local-btn { display: inline-flex; align-items: center; gap: 9px; margin-top: 18px; font-size: 14px; }
+#open-local-btn:disabled, .folder-actions button:disabled { opacity: .55; cursor: default; }
 .repo-input-wrap { flex: 1; position: relative; min-width: 0; }
 .repo-prefix { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted-2); font-weight: 800; }
 .repo-input-wrap input {
@@ -287,6 +289,10 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .file-type-icon.data { color: #82bbed; background: rgba(83,156,220,.10); }
 .file-type-icon.font { color: #efc678; background: rgba(220,171,83,.10); }
 .sidebar-footer { display: grid; gap: 4px; border-top: 1px solid var(--line-soft); padding: 4px 7px; }
+.folder-actions { display: flex; gap: 5px; }
+.folder-actions button { min-height: 29px; padding: 0 9px; font-size: 12px; }
+#export-folder-btn, #export-folder-btn.hidden + #export-zip-btn { flex: 1; }
+#repo-title-btn:disabled { cursor: default; }
 #edit-offline-btn { min-height: 29px; margin-bottom: 4px; font-size: 12px; }
 #offline-status { padding: 2px 7px 7px; font-size: 11px; line-height: 1.5; color: var(--accent-strong); }
 #offline-status.error { color: var(--danger); }
