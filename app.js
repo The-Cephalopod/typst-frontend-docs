@@ -1153,7 +1153,7 @@
       svg: options => request('svg', options),
       pdf: options => request('pdf', { options }),
     };
-    const timeout = setTimeout(() => fail(new Error('Background Typst compiler initialization timed out.')), 60000);
+    const timeout = setTimeout(() => fail(new Error('Background Typst compiler initialization timed out.')), 5 * 60 * 1000);
     try {
       await request('init');
       ready = true;
